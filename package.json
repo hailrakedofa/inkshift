@@ -1,0 +1,17 @@
+{
+  "name": "inkshift",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An offline EIP-712 typed data inspector and comparison tool.",
+  "engines": { "node": ">=22.14.0" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/engine.test.mjs test/display.test.mjs",
+    "test:browser": "node test/browser.mjs",
+    "test:parity": "node test/parity.mjs",
+    "art": "node scripts/art.mjs"
+  },
+  "dependencies": { "@noble/hashes": "2.5.0" },
+  "devDependencies": { "esbuild": "0.28.2", "playwright": "1.58.2", "axe-core": "4.11.1", "ethers": "6.15.0" }
+}

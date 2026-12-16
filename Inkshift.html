@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ADuRVjij0cw3jPEfecqhkZ/Brv6yWGHHOiFrI0o8M3g='; style-src 'sha256-rYKqueaP2aQTNT3hRHNaMS5Xn8juQAOKvTpR6zSbGkI='; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+<meta name="description" content="Compare EIP-712 typed data offline, inspect token permit fields and save a reproducible JSON report. No signing or wallet connection.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23143430'/%3E%3Cpath d='M7 23 17 7h10L17 23Z' fill='%23a7e9d6'/%3E%3Cpath d='m13 33 10-16h10L23 33Z' fill='%23ffae76'/%3E%3C/svg%3E">
+<title>Inkshift · EIP-712 inspector</title>
+<style>/* Inkshift · local comparison desk */
+:root {
+  color-scheme: light;
+  --paper: #f6f6f1;
+  --card: #fffffc;
+  --ink: #142e2b;
+  --dim: #536662;
+  --leaf: #006755;
+  --forest: #11342f;
+  --gold: #ffb37d;
+  --teal: #adebd7;
+  --hairline: #d9dfd9;
+  --code: 'SFMono-Regular', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+  --font: Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font: 16px/1.45 var(--font);
+  color: var(--ink);
+  background: var(--paper);
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box }
+[hidden] { display:none !important }
+html { scrollbar-gutter: stable }
+body,p,h1,h2,h3,ol { margin: 0 }
+h1,h2,h3 { text-wrap: balance }
+button,input,textarea { font: inherit; color: inherit }
+button {
+  background: none; cursor: pointer; border: 0; padding: 0; border-radius: 7px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .14s ease, color .14s ease, border-color .14s ease;
+  font-weight: 600; line-height:1.15; touch-action: manipulation;
+}
+button:disabled { cursor: default; opacity: .65 }
+button:not(:disabled):active { transform: translateY(1px) }
+:focus-visible { outline: 3px solid #147664; outline-offset: 3px }
+svg { width: 18px; height: 18px; flex-shrink: 0; vertical-align: middle }
+.mono,code { font-family: var(--code); font-variant-ligatures: none }
+.sr,.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip:focus { position:fixed; top: 10px; left: 10px; background: white; color: var(--ink); z-index: 2; padding: 10px }
+.wrap { width: min(1152px, calc(100% - 96px)); margin: auto }
+.top { border-bottom: 1px solid var(--hairline) }
+.bar,.top-actions,.brand,.row,.local,.key,.lens-title,.nav,.toolbar,.tabs,.dialog-head,.input-top,.dialog-bottom,.copy-controls,footer,footer p {
+  display:flex; align-items:center;
+}
+.bar { min-height: 77px; gap: 18px }
+.brand { gap: 10px; font-size: 25px; line-height:1; font-weight: 750; letter-spacing: -1.25px }
+.logo { width: 36px; height: 36px }
+.brand-caption { border-left: 1px solid #ccd4cb; padding: 2px 0 2px 17px; font-size: 14px; color:var(--dim); font-weight: 500 }
+.top-actions { margin-left:auto; gap: 8px }
+.local { gap:6px; color:var(--leaf); font-size: 13px; font-weight: 600; margin-right: 6px }
+.local svg { width:15px }
+.btn { min-height: 42px; padding: 0 16px; font-size: 14px; border-radius: 10px; letter-spacing:-.12px }
+.btn.primary { color:white; background: var(--leaf); box-shadow: inset 0 0 0 1px #0001, 0 2px 3px #1126200e }
+.btn.primary:hover { background:#004d41 }
+.btn.border { border:1px solid #c9d1c9; background:var(--card); box-shadow:0 1px 2px #12231c09 }
+.btn.border:hover { background:#eef3eb; border-color:#9eafa4 }
+.btn.ghost:hover,.close:hover { background:#e5ebe4 }
+.link { color:var(--leaf); font-size:14px; min-height:36px; gap:5px }
+.link:hover { text-decoration: underline; text-underline-offset: 3px }
+.head { margin:35px 0 22px; display:flex; align-items:flex-end; justify-content:space-between; gap:20px }
+.heading { min-width:0; overflow-wrap:anywhere }
+.sample { min-height: 30px; padding:0 10px; color:#1d5f52; font-size:13px; background:#e2eee6; border-radius: 8px; gap:5px }
+.sample svg { width:16px; height:16px }
+.sample:hover { background:#cfe6d8 }
+h1 { letter-spacing:-2.2px; font-size:clamp(36px, 3.5vw, 49px); line-height:1.08; font-weight:650; margin:12px 0 5px }
+#subtitle { font-size:15px; color:var(--dim); white-space:pre-wrap }
+.actions { gap:10px; flex:none; margin-bottom:1px }
+.lens {
+  border-radius:18px; padding:23px 27px 17px; color:#fff; background:var(--forest);
+  box-shadow:0 1px 1px #0e20131c; scroll-margin-top:12px;
+}
+.lens:focus { outline:none }
+.lens :focus-visible { outline-color:var(--gold) }
+.lens-title { justify-content:space-between; gap:14px }
+#focusPath { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0 }
+#focusPath h2 { font-size:20px; font-weight:600; letter-spacing:-.8px; line-height:1.3; overflow-wrap:anywhere }
+#focusPath h2 span { color:#a5c9be; font-weight:400 }
+.type,.status { color:#b8d6ce; font:12px/1.4 var(--code); border:1px solid #487069; padding:3px 7px; border-radius:6px; overflow-wrap:anywhere }
+.status { color:var(--gold) }
+.nav { gap:7px; flex:none }
+#position { color:#c2dcd4; margin-right:7px; font-size:13px; white-space:nowrap }
+.nav button { background:#21453f; border:1px solid #41645e; height:35px; width:35px; color:#e2f6ef; border-radius:9px }
+.nav button:hover:not(:disabled) { background:#41645e }
+.nav button:disabled { opacity:.45 }
+#magnifier { min-width:0 }
+.number-grid { margin:18px 0 23px }
+.segment + .segment { margin-top:16px }
+.band,.ruler { display:grid; grid-template-columns:115px 37px minmax(0,1fr); align-items:center }
+.band+.band { margin-top:7px }
+.key { gap:8px; font-size:14px; color:#daebe5; font-weight:550 }
+.side { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:6px; background:#e1ece6; color:#245346; font:600 13px/1 var(--code); flex:none }
+.side.b { background:#ffe5d4; color:#90401d }
+.lens .side.a { color:#103b2d; background:var(--teal) }
+.lens .side.b { color:#532306; background:var(--gold) }
+.prefix { color:#a1c4b8; font:16px var(--code); text-align:center }
+.ruler { margin-bottom:6px }
+.digits,.ticks { display:grid; gap:3px; font-family:var(--code); font-variant-ligatures:none }
+.r40 { grid-template-columns:repeat(40,1fr) }
+.r32 { grid-template-columns:repeat(32,1fr) }
+.r20 { grid-template-columns:repeat(20,1fr) }
+.r16 { grid-template-columns:repeat(16,1fr) }
+.r10 { grid-template-columns:repeat(10,1fr) }
+.r8 { grid-template-columns:repeat(8,1fr) }
+.ticks span { height:14px; text-align:center; color:#9dbbb2; font-size:11px; line-height:14px }
+.ticks .hot { color:var(--gold); font-weight:700 }
+.digit { text-align:center; font-size:clamp(14px,1.45vw,19px); font-weight:500; line-height:37px; background:#244b43; color:#e2f2eb; border-radius:5px; position:relative }
+.digit.hot { font-weight:700; color:#3b1e0e; background:var(--gold); z-index:1 }
+.band:last-child .digit.hot { background:#ff9c5e }
+.band:last-child .digit.hot::before { content:''; position:absolute; top:-7px; left:14%; width:72%; height:7px; background:#f6ab7770 }
+.digit:not(.hot):hover { background:#3b6157 }
+.lines { margin:23px 0; display:grid; gap:10px }
+.line { display:grid; grid-template-columns:115px minmax(0,1fr); align-items:center }
+.long { min-height:52px; padding:12px 16px; border-radius:10px; background:#21463f; overflow-wrap:anywhere; max-height:14rem; overflow:auto }
+.long code { font-size:clamp(14px,1.45vw,18px); color:#f1f8f6; white-space:pre-wrap; unicode-bidi:isolate }
+.long small { display:block; color:#c4dfd6; font-size:13px; margin-top:3px }
+.absent { color:#c0d8ce; font-style:italic }
+mark { background:#ffcfaa; color:#45210e; border-radius:2px }
+.long mark { background:#ffb37d }
+#explanation { padding-top:14px; border-top:1px solid #345952; display:flex; align-items:center; justify-content:space-between; gap:14px; color:#c0d9d1; font-size:14px }
+#explanation strong { color:var(--gold); font-weight:600; margin-right:8px }
+.copy-controls { gap:4px; flex:none; margin-right:0 }
+.copy { min-height:34px; color:#e4f6f0; font-size:13px; padding:0 9px; gap:5px }
+.copy svg { width:16px; height:16px }
+.copy:hover { background:#31534d }
+#notes { display:flex; gap:12px; flex-wrap:wrap; color:#74431f; font-size:14px; margin:15px 0 0; background:#ffecd8; padding:12px 16px; border-radius:10px }
+.details { padding-top:24px }
+.toolbar { justify-content:space-between; margin:0 0 14px; gap:12px }
+.tabs { gap:4px; min-width:0 }
+.tabs button { min-height:38px; padding:0 13px; font-size:14px; color:var(--dim); gap:7px; border-radius:9px }
+.tabs svg { width:16px }
+.tabs button[aria-pressed=true] { color:#104538; background:#dcebe3 }
+.tabs button:not(:disabled):hover { background:#e6ede6; color:var(--leaf) }
+.tabs button span { font:600 12px/1 var(--code); padding:4px 6px; border-radius:6px; background:#e5e9e4 }
+.tabs button[aria-pressed=true] span { background:#f6fcf8 }
+.search { display:flex; align-items:center; gap:7px; font-size:14px; padding:0 11px; background:var(--card); border:1px solid #d0d8cf; border-radius:9px; width:197px; color:var(--dim) }
+.search input { width:100%; min-width:0; height:36px; border:0; background:transparent; padding:0; color:var(--ink) }
+.search input::placeholder { color:#62716b }
+.search input:focus { outline:none }
+.search:focus-within { outline:2px solid var(--leaf); outline-offset:2px }
+#digestBox { display:flex; align-items:center; gap:14px; margin:0 0 12px; padding:14px 16px; border:1px solid var(--hairline); background:var(--card); border-radius:12px; font-size:14px }
+#digestBox label { font-weight:600 }
+#digestInput { flex:1; min-width:0; padding:10px; font:13px/1.4 var(--code); background:#f5f7f2; border:1px solid #c3d0c6; border-radius:8px }
+#digestInput::placeholder { color:#55645e }
+#digestStatus { font-weight:550; color:var(--leaf) }
+#digestStatus.mismatch { color:#933d16 }
+@media(max-width: 840px) {
+  #digestBox { flex-direction:column; align-items:stretch; gap:6px }
+  #digestInput { font-size:16px }
+  #digestInput::placeholder { font-size:12px }
+}
+#results { background:var(--card); border-radius:14px; border:1px solid var(--hairline); box-shadow:0 2px 3px #10291d04 }
+.columns,.data-row { display:grid; gap:16px; padding:0 20px; text-align:left; align-items:center }
+.pair { grid-template-columns: minmax(135px,.55fr) repeat(2, minmax(0,1fr)) 31px }
+.single { grid-template-columns: minmax(135px,.35fr) minmax(0,1fr) 31px }
+.columns { background:#eff2ec; font-size:13px; color:#445b55; font-weight:600; border-radius:14px 14px 0 0; min-height:46px }
+.columns>span,.preview { display:flex; align-items:center; gap:8px }
+.columns .side { background:#d6e6df }
+.columns .side.b { background:#f8dfca }
+ol { list-style:none; padding:0 }
+.data-row {
+  font-weight:400; width:100%; min-height:73px; line-height:1.45; position:relative;
+  padding-top:11px; padding-bottom:11px; border-radius:0; border-top:1px solid #e3e7e0;
+  overflow-wrap:anywhere;
+}
+.data-row:focus-visible { z-index:1; outline-offset:-3px }
+li:last-child .data-row { border-radius:0 0 14px 14px }
+.data-row:hover { background:#f5f8f3 }
+.data-row[aria-current=true] { background:#eaf4ed }
+.data-row[aria-current=true]::before { content:''; background:#00715b; position:absolute; width:3px; border-radius:0 3px 3px 0; left:-1px; top:12px; bottom:12px }
+.field { display:grid; gap:2px; font-size:15px; letter-spacing:-.15px; min-width:0 }
+.field strong { font-weight:650 }
+.field small { color:var(--dim); font-size:12px; letter-spacing:0 }
+.preview { font-size:13px; white-space:pre-wrap; color:#223d36; min-width:0; unicode-bidi:isolate }
+.preview>span { min-width:0; overflow-wrap:anywhere }
+.preview .side { display:none }
+.preview .half-address { display:inline-block; white-space:nowrap }
+.long:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.preview mark { background:#ffbf8a; color:#351e09; font-weight:700 }
+.preview .max,.tag { font:600 12px/1.5 var(--font); padding:3px 7px; color:#81390e; background:#ffebd6; border-radius:6px }
+.row-state { display:flex; align-items:center; justify-content:flex-end; color:#5b7168; gap:5px }
+.row-state .tag { position:absolute; right:43px; bottom:4px; font-size:11px; padding:1px 5px }
+.data-row:has(.tag) { padding-bottom:23px }
+.empty { padding:30px; text-align:center; color:var(--dim) }
+.dim { color:var(--dim) }
+footer { justify-content:space-between; margin:18px 0 34px; color:var(--dim); gap:14px }
+footer p { gap:7px; font-size:13px }
+footer svg { width:16px }
+footer button.link { font-size:13px; flex:none; font-weight:500 }
+dialog { width:min(500px, calc(100% - 28px)); max-width:none; max-height:calc(100dvh - 32px); color:var(--ink); background:var(--card); border:1px solid var(--hairline); padding:25px; border-radius:18px; overflow:auto; overscroll-behavior:contain; box-shadow:0 18px 80px #142c2636 }
+dialog::backdrop { background:#081e1cbc; backdrop-filter:blur(4px) }
+body:has(dialog[open]) { overflow:hidden }
+.dialog-head,.input-top,.dialog-bottom { justify-content:space-between; gap:10px }
+.dialog-head h2 { letter-spacing:-.9px; font-weight:650; font-size:26px; line-height:1.2 }
+.close { width:36px; height:36px; flex:none }
+dialog h3 { margin:21px 0 0; font-size:17px; letter-spacing:-.3px }
+dialog p { color:var(--dim); margin-top:8px; font-size:15px; line-height:1.55 }
+.dialog-bottom { padding-top:17px; margin-top:17px; border-top:1px solid var(--hairline); flex-wrap:wrap }
+#exampleList { display:grid; margin-top:16px; gap:8px }
+#exampleList button { padding:14px; text-align:left; border:1px solid var(--hairline); justify-content:space-between; border-radius:11px }
+#exampleList button:hover { background:#e9f4ec }
+#exampleList small { display:block; color:var(--dim); font-size:14px; font-weight:400; margin-top:5px }
+#editor { width:min(1060px, calc(100% - 36px)) }
+.editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin:16px 0 9px }
+.input-top { margin-bottom:5px }
+.input-top label { font-weight:600; font-size:15px }
+.input-top b { font-family:var(--code); color:var(--leaf); margin-right:6px }
+textarea {
+  display:block; width:100%; min-height:100px; height:min(45dvh,460px); resize:vertical;
+  font:13px/1.52 var(--code); color:#e9f8f1; background:#153932; padding:14px;
+  border-radius:10px; border:1px solid #1f4940; caret-color:white; tab-size:2;
+}
+textarea::placeholder { color:#bbd4ca }
+textarea[aria-invalid=true] { outline:2px solid #b63914; outline-offset:1px }
+.error { color:#973612; font-weight:550; font-size:14px; overflow-wrap:anywhere }
+.error:empty { margin:0 }
+.aids { gap:20px; flex-wrap:wrap }
+#hint { margin-left:auto; font-size:13px; color:var(--dim) }
+#manual { height:130px; margin-top:14px }
+#toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#153932; color:white; font-size:14px; padding:12px 20px; border-radius:10px; box-shadow:0 4px 20px #0e20132d }
+@media(max-width:1120px) {
+  .wrap { width:calc(100% - 58px) }
+  .band,.ruler { grid-template-columns:101px 28px minmax(0,1fr) }
+  .ticks,.digits { gap:2px }
+  .preview { font-size:12px }
+  .pair { grid-template-columns:minmax(135px,.55fr) repeat(2,minmax(0,1fr)) 18px }
+  .lens { padding:22px }
+}
+@media(max-width:899px) {
+  .wrap { width:calc(100% - 42px) }
+  .bar { min-height:66px }
+  .head { margin-top:26px }
+  .digit { font-size:17px; line-height:29px }
+  .digits,.ticks { gap:3px }
+  .number-grid { margin:15px 0 }
+  .segment + .segment { margin-top:10px }
+  .band+.band { margin-top:5px }
+  .band:last-child .digit.hot::before { top:-5px; height:5px }
+  .ruler { margin-bottom:4px }
+  #explanation { align-items:flex-start }
+  .columns,.data-row { gap:12px; padding-left:15px; padding-right:15px }
+  .btn { padding:0 13px }
+  .tabs button { padding:0 10px }
+  .brand-caption { display:none }
+}
+@media(max-width:730px) {
+  .head { align-items:flex-start; flex-direction:column; gap:16px; margin-bottom:18px }
+  .local { display:none }
+  .toolbar { flex-wrap:wrap }
+  .tabs button { min-height:40px; font-size:14px }
+  .search { width:165px }
+  .lens { padding:18px; border-radius:15px }
+  #focusPath { gap:6px }
+  #focusPath h2 { font-size:17px }
+  .type { padding:3px 5px; font-size:11px }
+  .band,.ruler { grid-template-columns:27px 23px minmax(0,1fr) }
+  .line { grid-template-columns:30px minmax(0,1fr) }
+  .key span { display:none }
+  .prefix { font-size:13px }
+  .digits,.ticks { gap:2px }
+  .digit { font-size:15px }
+  #explanation { flex-direction:column; gap:7px; padding-top:11px }
+  .copy-controls { margin-left:-8px }
+  .copy { min-height:34px; font-size:13px }
+  .columns { display:none }
+  .data-row { grid-template-columns:minmax(0,1fr) auto; padding:16px; gap:8px; align-items:start }
+  .data-row:has(.tag) { padding-bottom:16px }
+  .field { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px }
+  .row-state { grid-area:1/2; align-self:center }
+  .row-state .tag { position:static }
+  .preview { grid-column:1/-1; font-size:13px; letter-spacing:-.12px }
+  .preview .side { display:inline-grid }
+  .preview>span { overflow-wrap:anywhere }
+  li:first-child .data-row { border-top:0; border-top-left-radius:14px; border-top-right-radius:14px }
+  .editor-grid { grid-template-columns:1fr; gap:12px }
+  textarea { height:22dvh; font-size:14px }
+  dialog { padding:18px }
+  #hint { margin:0; font-size:12px }
+  .aids { gap:8px 14px }
+  footer { align-items:flex-start; flex-direction:column; gap:1px }
+  footer p { align-items:flex-start }
+}
+@media(max-width:600px) {
+  .wrap { width:calc(100% - 32px) }
+  .brand { font-size:22px; gap:7px }
+  .logo { width:31px; height:31px }
+  .top-actions { gap:5px }
+  .top-actions .btn { font-size:13px; min-height:38px; gap:6px; padding:0 10px }
+  .bar { gap:6px; min-height:63px }
+  #guideBtn span { display:none }
+  #guideBtn { width:34px; padding:0 }
+  .head { margin-top:20px; gap:13px }
+  .actions { width:100%; gap:8px }
+  .actions button { flex:1 0 auto; padding:0 9px }
+  h1 { margin:10px 0 4px; letter-spacing:-1.5px }
+  #subtitle { font-size:14px }
+  .tabs { width:100%; justify-content:space-between }
+  .tabs button { font-size:14px; padding:0 9px; gap:6px }
+  .tabs svg { display:none }
+  .toolbar { gap:9px }
+  .search { width:100% }
+  .search input { font-size:16px; height:38px }
+  .search input::placeholder { font-size:14px }
+  .lens-title { align-items:flex-start; gap:6px }
+  #focusPath { flex-direction:column; align-items:flex-start }
+  .nav { gap:5px }
+  .nav button { width:34px; height:34px }
+  #position { font-size:11px; margin-right:2px }
+  .lens { padding:15px 15px 10px }
+  .details { padding-top:15px }
+  .number-grid { margin:10px 0 14px }
+  .long { padding:10px }
+  .dialog-bottom { margin-top:13px; padding-top:14px; gap:8px }
+  .dialog-bottom .btn { font-size:13px; gap:5px; padding:0 10px }
+  #editor { width:calc(100% - 20px) }
+  .dialog-head h2 { font-size:23px }
+  dialog p { font-size:14px }
+}
+@media(max-width:499px) {
+  .band .digit { line-height:24px; border-radius:4px }
+  .band+.band { margin-top:4px }
+  .band:last-child .digit.hot::before { top:-4px; height:4px }
+  .segment+.segment { margin-top:6px }
+  .ticks span { font-size:10px; height:12px }
+  .ruler { margin-bottom:3px }
+  .nav { flex-wrap:wrap; justify-content:flex-end; width:76px }
+  #position { order:3; margin:3px 4px 0 0 }
+  .preview { font-size:12px }
+  .side { width:20px; height:20px }
+  #explanation { font-size:13px }
+}
+@media(max-width:370px) {
+  .wrap { width:calc(100% - 22px) }
+  .btn { font-size:13px }
+  .actions button { padding:0 7px; gap:5px }
+  .tabs button { font-size:13px; gap:4px; padding:0 7px }
+  .top-actions .btn { font-size:12px }
+  .lens { padding:13px 11px 8px }
+  .data-row { padding:13px }
+}
+@media(prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important } }
+@media(forced-colors:active) {
+  .digit.hot, mark { outline:2px solid Highlight }
+  .data-row[aria-current=true], .tabs button[aria-pressed=true] { border:2px solid Highlight }
+  .btn,.nav button,.digit { border:1px solid ButtonText }
+}
+</style>
+</head>
+<body>
+<a href="#workspace" class="skip">Skip to comparison</a>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">
+      <svg class="logo" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#143430"/><path d="M7 23 17 7h10L17 23Z" fill="#a7e9d6"/><path d="m13 33 10-16h10L23 33Z" fill="#ffae76"/></svg>
+      Inkshift
+    </div>
+    <div class="brand-caption">EIP-712 inspector</div>
+    <div class="top-actions">
+      <span class="local"><i data-icon="lock"></i> Offline</span>
+      <button class="btn ghost" id="guideBtn" aria-label="Guide" title="Guide"><i data-icon="help"></i><span>Guide</span></button>
+      <button class="btn border" id="saveBtn"><i data-icon="save"></i>Save report</button>
+    </div>
+  </div>
+</header>
+<main class="wrap" id="workspace">
+  <noscript>Enable JavaScript in a modern browser to inspect your local JSON.</noscript>
+  <section class="head" aria-label="Workspace">
+    <div class="heading">
+      <button id="samples" class="sample" aria-haspopup="dialog"><span id="sampleText">Choose example</span><i data-icon="down"></i></button>
+      <h1 id="resultTitle">Compare typed data</h1>
+      <p id="subtitle"></p>
+    </div>
+    <div class="row actions">
+      <button id="editBtn" class="btn border"><i data-icon="edit"></i>Edit inputs</button>
+      <button id="newBtn" class="btn primary"><i data-icon="plus"></i>New comparison</button>
+    </div>
+  </section>
+  <section class="lens" aria-label="Field detail" id="lens" tabindex="-1">
+    <div class="lens-title">
+      <div id="focusPath"></div>
+      <div class="nav">
+        <span id="position" class="mono"></span>
+        <button id="prev" title="Previous field" aria-label="Previous field"><i data-icon="left"></i></button>
+        <button id="next" title="Next field" aria-label="Next field"><i data-icon="right"></i></button>
+      </div>
+    </div>
+    <div id="magnifier"></div>
+    <div id="explanation"></div>
+  </section>
+  <aside id="notes" aria-label="Domain and permit notes" hidden></aside>
+  <section class="details" aria-label="Fields">
+    <div class="toolbar">
+      <div class="tabs" role="group" aria-label="Show">
+        <button id="changed" aria-pressed="true"><i data-icon="diff"></i>Changes <span></span></button>
+        <button id="all" aria-pressed="false"><i data-icon="grid"></i>All fields <span></span></button>
+        <button id="hashes" aria-pressed="false"><i data-icon="hash"></i>Hashes</button>
+      </div>
+      <label class="search"><i data-icon="search"></i><input id="filter" type="search" placeholder="Filter fields" aria-label="Filter fields" autocomplete="off" spellcheck="false" maxlength="100"></label>
+    </div>
+    <div id="digestBox" hidden>
+      <label for="digestInput">Check a signing digest</label>
+      <input type="text" dir="ltr" id="digestInput" placeholder="Paste 0x followed by 64 hex digits" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="digestStatus">
+      <span id="digestStatus" role="status">Optional · not in reports</span>
+    </div>
+    <div id="results"></div>
+  </section>
+  <footer>
+    <p><i data-icon="info"></i>Inkshift compares data, not signatures or contract behavior.</p>
+    <button class="link" id="clearBtn">Clear workspace</button>
+  </footer>
+</main>
+<dialog id="examples" aria-labelledby="exampleTitle">
+  <div class="dialog-head"><h2 id="exampleTitle">Try an example</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>
+  <p>Synthetic data only. Selecting an example replaces both inputs.</p>
+  <div id="exampleList"></div>
+</dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+  <div class="dialog-head"><h2 id="editorTitle">Edit inputs</h2><button class="close" aria-label="Cancel"><i data-icon="cross"></i></button></div>
+  <p>Paste EIP-712 JSON with <strong>types, primaryType, domain and message</strong>. One input is enough to inspect. Never paste a key, seed phrase, signature or full RPC request.</p>
+  <div class="editor-grid">
+    <section>
+      <div class="input-top"><label for="inputA"><b>A</b> Expected</label><button id="loadA" class="link"><i data-icon="file"></i>Open file</button></div>
+      <textarea dir="ltr" id="inputA" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste the reference JSON here, or drop a file." aria-describedby="errorA"></textarea>
+      <p id="errorA" class="error" role="alert"></p>
+    </section>
+    <section>
+      <div class="input-top"><label for="inputB"><b>B</b> Request</label><button id="loadB" class="link"><i data-icon="file"></i>Open file</button></div>
+      <textarea dir="ltr" id="inputB" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste the wallet request here, or drop a file." aria-describedby="errorB"></textarea>
+      <p id="errorB" class="error" role="alert"></p>
+    </section>
+  </div>
+  <div class="row aids"><button class="link" id="swapBtn"><i data-icon="swap"></i>Swap</button><button class="link" id="emptyBtn">Clear both</button><span id="hint">128 KiB per file · UTF-8 JSON</span></div>
+  <div class="dialog-bottom">
+    <button class="btn ghost" id="resetDemo">Load example</button>
+    <button class="btn primary" id="apply">Compare<i data-icon="arrow"></i></button>
+  </div>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="dialog-head"><h2 id="guideTitle">Reading a request</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>
+  <h3>Start with two sources</h3>
+  <p>Use New comparison. In A, paste the typed data you expected from an independent source. In B, paste what the app requested. Or supply only one side to inspect it.</p>
+  <h3>Look past the ends</h3>
+  <p>Select a row to compare the full values. The address ruler counts 40 hex digits, starting at 1 after 0x. Highlighted positions differ. Check the verifying contract and chain ID too.</p>
+  <h3>Read the shape, not a verdict</h3>
+  <p>An exact ERC-2612 Permit schema gets extra explanations. Amounts are raw units; decimals are not in the payload. The deadline is a submission cutoff, not an allowance expiry. A matching digest is not proof that signing is safe.</p>
+  <h3>What is compared?</h3>
+  <p>Provide types, primaryType, domain and message. Only the five standard domain fields in canonical order are supported. If types.EIP712Domain is missing, Inkshift infers it. Mixed-case addresses must pass EIP-55. All addresses display in lowercase.</p>
+  <p>All fields includes schema declarations and array lengths. Numeric notation, JSON key order, and hex case alone do not change a digest. String content and declared field order do. Some invisible characters are shown as escape sequences.</p>
+  <h3>Have a reference digest?</h3>
+  <p>Open Hashes and enter a 32-byte signing digest from a separate source. Only the final digest is checked, not a domain separator, transaction hash or signature. This cross-check is not saved in the report.</p>
+  <h3>Local by design</h3>
+  <p>No wallet access, network calls or app storage. Inkshift cannot verify the signer, contract code, website, token metadata, nonce or on-chain state. Your browser, extensions, downloads and clipboard may retain data.</p>
+</dialog>
+<dialog id="export" aria-labelledby="exportTitle">
+  <div class="dialog-head"><h2 id="exportTitle">Save report</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>
+  <p id="exportSummary"></p>
+  <h3>Full report · JSON</h3>
+  <p>Includes normalized input data, addresses, values, hashes and differences. The optional reference digest is not included. Check for sensitive information before sharing. Integer values are decimal strings.</p>
+  <div class="dialog-bottom"><button class="btn ghost" id="copyDigests"><i data-icon="copy"></i>Copy digests only</button><button class="btn primary" id="download"><i data-icon="save"></i>Download JSON</button></div>
+</dialog>
+<dialog id="copyHelp" aria-labelledby="copyTitle">
+  <div class="dialog-head"><h2 id="copyTitle">Copy manually</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>
+  <p>Your browser did not allow clipboard access. Copy the selected text instead.</p>
+  <textarea id="manual" aria-label="Text to copy" readonly></textarea>
+</dialog>
+<dialog id="clear" aria-labelledby="clearTitle">
+  <div class="dialog-head"><h2 id="clearTitle">Clear both inputs?</h2><button class="close" aria-label="Cancel"><i data-icon="cross"></i></button></div>
+  <p>This replaces your comparison with the original example. It does not erase saved files or clipboard contents.</p>
+  <div class="dialog-bottom"><button class="btn ghost" id="cancelClear">Cancel</button><button class="btn primary" id="confirmClear">Clear inputs</button></div>
+</dialog>
+<div class="sr" id="announce" role="status" aria-live="polite"></div>
+<div id="toast" role="status" hidden></div>
+<script>/* @noble/hashes
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+(()=>{function Ze(e){return e instanceof Uint8Array||ArrayBuffer.isView(e)&&e.constructor.name==="Uint8Array"&&"BYTES_PER_ELEMENT"in e&&e.BYTES_PER_ELEMENT===1}var Oe=e=>e?`"${e}" `:"";function Ge(e,n=""){if(typeof e!="number")throw new TypeError(Oe(n)+"expected number, got "+typeof e);if(!Number.isSafeInteger(e)||e<0)throw new RangeError(Oe(n)+"expected integer >= 0, got "+e);return e}function te(e,n,r=""){if(Ze(e)&&(n===void 0||e.length===n))return e;n!==void 0&&Ge(n,"length");let t=Ze(e),s=n!==void 0?` of length ${n}`:"",o=t?`length=${e.length}`:`type=${typeof e}`,f=Oe(r)+"expected Uint8Array"+s+", got "+o;throw t?new RangeError(f):new TypeError(f)}function ae(e,n=!0){if(n!==!0&&n!==!1)throw new TypeError('"checkFinished" expected boolean, got type='+typeof n);if(e.destroyed)throw new Error("hash was destroyed");if(n&&e.finished)throw new Error("digest() was already called")}function Qe(e,n){te(e,void 0,"output");let r=n.outputLen;if(!(e.length>=r))throw new RangeError('"output" expected length >= '+r)}function et(e){return new Int32Array(e.buffer,e.byteOffset,Math.floor(e.byteLength/4))}function Lt(...e){for(let n=0;n<e.length;n++)e[n].fill(0)}var Ae=new Uint8Array(new Uint32Array([287454020]).buffer)[0]===68;function jt(e){return e<<24&4278190080|e<<8&16711680|e>>>8&65280|e>>>24&255}function Mt(e){for(let n=0;n<e.length;n++)e[n]=jt(e[n]);return e}var ne=Ae?e=>e:Mt,tt=typeof Uint8Array.from([]).toHex=="function"&&typeof Uint8Array.fromHex=="function",Ut=Array.from({length:256},(e,n)=>n.toString(16).padStart(2,"0"));function ke(e){if(te(e),tt)return e.toHex();let n=[],r="";for(let t of e)n.push(Ut[t]),n.length===4096&&(r+=n.join(""),n.length=0);return r+n.join("")}function Ye(e){return e>=48&&e<=57?e-48:e>=65&&e<=70?e-55:e>=97&&e<=102?e-87:void 0}function Ee(e){if(typeof e!="string")throw new TypeError("hex string expected, got "+typeof e);if(tt)try{return Uint8Array.fromHex(e)}catch(s){throw s instanceof SyntaxError?new RangeError(s.message):s}let n=e.length,r=n/2;if(n%2)throw new RangeError("hex string expected, got unpadded hex of length "+n);let t=new Uint8Array(r);for(let s=0,o=0;s<r;s++,o+=2){let f=Ye(e.charCodeAt(o)),d=Ye(e.charCodeAt(o+1));if(f===void 0||d===void 0){let l=e[o]+e[o+1];throw new RangeError('hex string expected, got non-hex character "'+l+'" at index '+o)}t[s]=f*16+d}return t}function nt(e){if(typeof e!="string")throw new TypeError("string expected");let n=new TextEncoder().encode(e);try{return new Uint8Array(n)}finally{Lt(n)}}function rt(...e){let n=0;for(let t=0;t<e.length;t++){let s=e[t];te(s),n+=s.length}let r=new Uint8Array(n);for(let t=0,s=0;t<e.length;t++){let o=e[t];r.set(o,s),s+=o.length}return r}function st(e,n,r,t=!1){let s=Uint8Array.prototype,o=Object.getPrototypeOf,f=ArrayBuffer.isView,d=Object.prototype.hasOwnProperty,l=Object.getOwnPropertyDescriptor(o(s),Symbol.toStringTag).get;return Object.freeze(Object.assign((b,w)=>t&&w!==void 0||!f(b)||o(b)!==s||l.call(b)!=="Uint8Array"||d.call(b,"length")||d.call(b,"buffer")||d.call(b,"byteOffset")||d.call(b,"byteLength")||b.length>n?e(b,w):r(b,b.length),e))}function Bt(e,n,r){let t=n(void 0);return e.outputLen=t.outputLen,e.blockLen=t.blockLen,e.canXOF=t.canXOF,e.create=s=>n(s),r&&Object.assign(e,r),Object.freeze(e)}function ot(e,n){return Bt((t,s)=>{let o=e(s);try{return o.update(t).digest()}catch(f){throw o.destroy(),f}},e,n)}var ie=(()=>{let e=new Int32Array(48);for(let n=0,r=1;n<24;n++)for(let t=0;t<7;t++)r=(r<<1^(r>>7)*113)&255,r&2&&(t===0?e[n]^=1:e[n+24]^=1<<(1<<t-1)-1);return e})(),it=new Int32Array(50),i=(e,n)=>e<<n|e>>>32-n;function Te(e,n){let r=it,t,s,o,f,d,l,O,b,w,k,x,v,E,A,$,I,T,j,M,N,C,y,g,u,p,h;s=e[0]^e[10]^e[20]^e[30]^e[40],o=e[1]^e[11]^e[21]^e[31]^e[41],f=e[2]^e[12]^e[22]^e[32]^e[42],d=e[3]^e[13]^e[23]^e[33]^e[43],l=e[4]^e[14]^e[24]^e[34]^e[44],O=e[5]^e[15]^e[25]^e[35]^e[45],b=e[6]^e[16]^e[26]^e[36]^e[46],w=e[7]^e[17]^e[27]^e[37]^e[47],k=e[8]^e[18]^e[28]^e[38]^e[48],x=e[9]^e[19]^e[29]^e[39]^e[49];let F=24-n;for(let D=F&-2;D<24;D++){if(D<F)r.set(e);else{let a=e,c=r;v=i(d,1)^k,E=f^x,A=i(O,1)^s,$=l^o,I=i(w,1)^f,T=b^d,j=i(x,1)^l,M=k^O,N=i(o,1)^b,C=s^w,y=a[0]^v,g=i(a[12]^A,22),u=i(a[25]^T,22),p=i(a[37]^M,11),h=i(a[48]^N,7),t=y^g&u^ie[D],c[0]=t,s=t,t=g^~u&p,c[2]=t,f=t,t=~u^(p|h),c[4]=t,l=t,t=p^h&y,c[6]=t,b=t,t=h^(y|g),c[8]=t,k=t,y=i(a[6]^j,14),g=i(a[18]^N,10),u=i(a[21]^E,2),p=i(a[33]^$,23),h=i(a[45]^T,31),t=y^g&u,c[10]=t,s^=t,t=g^(u|p),c[12]=t,f^=t,t=u^(~p|h),c[14]=t,l^=t,t=p^h&y,c[16]=t,b^=t,t=h^(y|g),c[18]=t,k^=t,y=i(a[3]^$,1),g=i(a[14]^I,3),u=i(a[27]^M,13),p=i(a[38]^N,4),h=i(a[40]^v,9),t=y^g&u,c[20]=t,s^=t,t=g^(u|p),c[22]=t,f^=t,t=u^p&h,c[24]=t,l^=t,t=p^(h|~y),c[26]=t,b^=t,t=h^(y|g),c[28]=t,k^=t,y=i(a[9]^C,14),g=i(a[10]^v,18),u=i(a[22]^A,5),p=i(a[35]^T,8),h=i(a[46]^j,28),t=y^(g|u),c[30]=t,s^=t,t=g^u&~p,c[32]=t,f^=t,t=u^p&h,c[34]=t,l^=t,t=p^(h|y),c[36]=t,b^=t,t=h^y&g,c[38]=t,k^=t,y=i(a[4]^I,31),g=i(a[17]^M,28),u=i(a[29]^C,20),p=i(a[31]^E,21),h=i(a[42]^A,1),t=y^g&u,c[40]=t,s^=t,t=g^(u|~p),c[42]=t,f^=t,t=u^(p|h),c[44]=t,l^=t,t=p^h&y,c[46]=t,b^=t,t=h^(y|g),c[48]=t,k^=t,y=a[1]^E,g=i(a[13]^$,22),u=i(a[24]^I,21),p=i(a[36]^j,10),h=i(a[49]^C,7),t=y^g&u^ie[D+24],c[1]=t,o=t,t=g^~u&p,c[3]=t,d=t,t=~u^(p|h),c[5]=t,O=t,t=p^h&y,c[7]=t,w=t,t=h^(y|g),c[9]=t,x=t,y=i(a[7]^M,14),g=i(a[19]^C,10),u=i(a[20]^v,1),p=i(a[32]^A,22),h=i(a[44]^I,30),t=y^g&u,c[11]=t,o^=t,t=g^(u|p),c[13]=t,d^=t,t=u^(~p|h),c[15]=t,O^=t,t=p^h&y,c[17]=t,w^=t,t=h^(y|g),c[19]=t,x^=t,y=a[2]^A,g=i(a[15]^T,3),u=i(a[26]^j,12),p=i(a[39]^C,4),h=i(a[41]^E,9),t=y^g&u,c[21]=t,o^=t,t=g^(u|p),c[23]=t,d^=t,t=u^p&h,c[25]=t,O^=t,t=p^(h|~y),c[27]=t,w^=t,t=h^(y|g),c[29]=t,x^=t,y=i(a[8]^N,13),g=i(a[11]^E,18),u=i(a[23]^$,5),p=i(a[34]^I,7),h=i(a[47]^M,28),t=y^(g|u),c[31]=t,o^=t,t=g^u&~p,c[33]=t,d^=t,t=u^p&h,c[35]=t,O^=t,t=p^(h|y),c[37]=t,w^=t,t=h^y&g,c[39]=t,x^=t,y=i(a[5]^T,31),g=i(a[16]^j,27),u=i(a[28]^N,19),p=i(a[30]^v,20),h=i(a[43]^$,1),t=y^g&u,c[41]=t,o^=t,t=g^(u|~p),c[43]=t,d^=t,t=u^(p|h),c[45]=t,O^=t,t=p^h&y,c[47]=t,w^=t,t=h^(y|g),c[49]=t,x^=t}D++;{let a=r,c=e;v=i(d,1)^k,E=f^x,A=i(O,1)^s,$=l^o,I=i(w,1)^f,T=b^d,j=i(x,1)^l,M=k^O,N=i(o,1)^b,C=s^w,y=a[0]^v,g=i(a[12]^A,22),u=i(a[25]^T,22),p=i(a[37]^M,11),h=i(a[48]^N,7),t=y^g&u^ie[D],c[0]=t,s=t,t=g^~u&p,c[2]=t,f=t,t=~u^(p|h),c[4]=t,l=t,t=p^h&y,c[6]=t,b=t,t=h^(y|g),c[8]=t,k=t,y=i(a[6]^j,14),g=i(a[18]^N,10),u=i(a[21]^E,2),p=i(a[33]^$,23),h=i(a[45]^T,31),t=y^g&u,c[10]=t,s^=t,t=g^(u|p),c[12]=t,f^=t,t=u^(~p|h),c[14]=t,l^=t,t=p^h&y,c[16]=t,b^=t,t=h^(y|g),c[18]=t,k^=t,y=i(a[3]^$,1),g=i(a[14]^I,3),u=i(a[27]^M,13),p=i(a[38]^N,4),h=i(a[40]^v,9),t=y^g&u,c[20]=t,s^=t,t=g^(u|p),c[22]=t,f^=t,t=u^p&h,c[24]=t,l^=t,t=p^(h|~y),c[26]=t,b^=t,t=h^(y|g),c[28]=t,k^=t,y=i(a[9]^C,14),g=i(a[10]^v,18),u=i(a[22]^A,5),p=i(a[35]^T,8),h=i(a[46]^j,28),t=y^(g|u),c[30]=t,s^=t,t=g^u&~p,c[32]=t,f^=t,t=u^p&h,c[34]=t,l^=t,t=p^(h|y),c[36]=t,b^=t,t=h^y&g,c[38]=t,k^=t,y=i(a[4]^I,31),g=i(a[17]^M,28),u=i(a[29]^C,20),p=i(a[31]^E,21),h=i(a[42]^A,1),t=y^g&u,c[40]=t,s^=t,t=g^(u|~p),c[42]=t,f^=t,t=u^(p|h),c[44]=t,l^=t,t=p^h&y,c[46]=t,b^=t,t=h^(y|g),c[48]=t,k^=t,y=a[1]^E,g=i(a[13]^$,22),u=i(a[24]^I,21),p=i(a[36]^j,10),h=i(a[49]^C,7),t=y^g&u^ie[D+24],c[1]=t,o=t,t=g^~u&p,c[3]=t,d=t,t=~u^(p|h),c[5]=t,O=t,t=p^h&y,c[7]=t,w=t,t=h^(y|g),c[9]=t,x=t,y=i(a[7]^M,14),g=i(a[19]^C,10),u=i(a[20]^v,1),p=i(a[32]^A,22),h=i(a[44]^I,30),t=y^g&u,c[11]=t,o^=t,t=g^(u|p),c[13]=t,d^=t,t=u^(~p|h),c[15]=t,O^=t,t=p^h&y,c[17]=t,w^=t,t=h^(y|g),c[19]=t,x^=t,y=a[2]^A,g=i(a[15]^T,3),u=i(a[26]^j,12),p=i(a[39]^C,4),h=i(a[41]^E,9),t=y^g&u,c[21]=t,o^=t,t=g^(u|p),c[23]=t,d^=t,t=u^p&h,c[25]=t,O^=t,t=p^(h|~y),c[27]=t,w^=t,t=h^(y|g),c[29]=t,x^=t,y=i(a[8]^N,13),g=i(a[11]^E,18),u=i(a[23]^$,5),p=i(a[34]^I,7),h=i(a[47]^M,28),t=y^(g|u),c[31]=t,o^=t,t=g^u&~p,c[33]=t,d^=t,t=u^p&h,c[35]=t,O^=t,t=p^(h|y),c[37]=t,w^=t,t=h^y&g,c[39]=t,x^=t,y=i(a[5]^T,31),g=i(a[16]^j,27),u=i(a[28]^N,19),p=i(a[30]^v,20),h=i(a[43]^$,1),t=y^g&u,c[41]=t,o^=t,t=g^(u|~p),c[43]=t,d^=t,t=u^(p|h),c[45]=t,O^=t,t=p^h&y,c[47]=t,w^=t,t=h^(y|g),c[49]=t,x^=t}}}function ce(e){let n=(e^e>>>1)&572662306;return e^=n^n<<1,n=(e^e>>>2)&202116108,e^=n^n<<2,n=(e^e>>>4)&15728880,e^=n^n<<4,n=(e^e>>>8)&65280,e^n^n<<8}function at(e){let n=(e^e>>>8)&65280;return e^=n^n<<8,n=(e^e>>>4)&15728880,e^=n^n<<4,n=(e^e>>>2)&202116108,e^=n^n<<2,n=(e^e>>>1)&572662306,e^n^n<<1}function Se(e,n){for(let r=0;r<n;r+=2){let t=ce(e[r]),s=ce(e[r+1]);e[r]=t&65535|s<<16,e[r+1]=t>>>16|s&4294901760}}function $e(e,n){for(let r=0;r<n;r+=2){let t=e[r],s=e[r+1];e[r]=at(t&65535|s<<16),e[r+1]=at(t>>>16|s&4294901760)}}function W(e){e[2]=~e[2],e[3]=~e[3],e[14]=~e[14],e[15]=~e[15],e[16]=~e[16],e[17]=~e[17],e[28]=~e[28],e[29]=~e[29],e[34]=~e[34],e[35]=~e[35],e[44]=~e[44],e[45]=~e[45]}function Le(){for(let e=0;e<50;e++)it[e]=0}function Ct(e,n){Se(e,50),W(e),Te(e,n),W(e),$e(e,50),Le()}function _t(e,n,r,t,s,o){Se(e,50),W(e);for(let f=0;f<t;f++,r+=s){for(let d=0;d<s;d+=2){let l=ce(n[r+d]),O=ce(n[r+d+1]);e[d]^=l&65535|O<<16,e[d+1]^=l>>>16|O&4294901760}Te(e,o)}W(e),$e(e,50),Le()}var pn=Uint8Array.prototype.set;function Ht(e,n,r,t,s,o,f,d){for(let w=0;w<n;w++)o[w]=e[w];o[n]^=r;let l=(n>>>3)+1<<1,O=n>=t-8;O&&(o[t-1]^=128),ne(f),Se(d,l),O||(d[(t>>>2)-1]=-2147483648),W(d),Te(d,24),W(d),$e(d,s+7>>>3<<1),ne(f),Le();let b=new Uint8Array(s);for(let w=0;w<s;w++)b[w]=o[w];return b}var Ie=class e{state;pos=0;posOut=0;finished=!1;state32;stateI32;destroyed=!1;blockLen;suffix;outputLen;canXOF=!1;constructor(n,r,t){this.blockLen=n,this.suffix=r,this.outputLen=t;let s=new ArrayBuffer(200);this.state=new Uint8Array(s),this.state32=new Uint32Array(s),this.stateI32=new Int32Array(s)}clone(){return this._cloneInto()}keccak(){let{state32:n}=this;ne(n),Ct(this.stateI32,24),ne(n),this.posOut=0,this.pos=0}update(n){ae(this),te(n);let{blockLen:r,state:t,stateI32:s}=this,o=n.length,f=r>>>2,d=n.byteOffset%4===0&&o>=r?et(n):void 0;for(let l=0;l<o;){if(d!==void 0&&this.pos===0&&l%4===0&&o-l>=r){let b=Math.floor((o-l)/r);if(Ae&&b>=2){_t(s,d,l/4,b,f,24),l+=b*r,this.posOut=0;continue}for(let w=0,k=l/4;w<f;w++)s[w]^=d[k+w];l+=r,this.keccak();continue}let O=Math.min(r-this.pos,o-l);for(let b=0;b<O;b++)t[this.pos++]^=n[l++];this.pos===r&&this.keccak()}return this}digestInto(n){ae(this),Qe(n,this),this.finished=!0;let{state:r,suffix:t,pos:s,blockLen:o,outputLen:f}=this;r[s]^=t,r[o-1]^=128,this.keccak();for(let d=0;d<f;d++)n[d]=r[d];this.destroy()}digest(){ae(this);let n=new Uint8Array(this.outputLen);return this.digestInto(n),n}destroy(){this.destroyed=!0,this.state.fill(0)}_cloneInto(n){let{blockLen:r,suffix:t,outputLen:s}=this;return n||=new e(r,t,s),n.blockLen=r,n.state32.set(this.state32),n.pos=this.pos,n.posOut=this.posOut,n.finished=this.finished,n.suffix=t,n.outputLen=s,n.destroyed=this.destroyed,n}},Nt=(e,n,r,t)=>{let s=ot(()=>new Ie(n,e,r),t),o=new ArrayBuffer(200),f=new Uint8Array(o),d=new Uint32Array(o),l=new Int32Array(o),O=!1,b=(w,k)=>{let x=!O,v=x?o:new ArrayBuffer(200),E=x?f:new Uint8Array(v),A=x?d:new Uint32Array(v),$=x?l:new Int32Array(v);x&&(O=!0);try{return Ht(w,k,e,n,r,E,A,$)}finally{for(let I=0;I<50;I++)$[I]=0;x&&(O=!1)}};return st(s,n-1,b)};var le=Nt(1,136,32);function ct(e){if(typeof e!="string"||e.length>131072)throw Error("Use a JSON object up to 128 Ki characters.");let n=e.startsWith("\uFEFF")?1:0,r=0;function t(b){let w=e.slice(0,n);throw Error(`${b} (line ${w.split(`
+`).length}, column ${n-w.lastIndexOf(`
+`)}).`)}function s(){for(;` \r
+	`.includes(e[n])&&n<e.length;)n++}let o=/"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"/y;function f(){o.lastIndex=n;let b=o.exec(e);b||t("Expected a quoted JSON string"),n=o.lastIndex;let w=JSON.parse(b[0]);return/[\uD800-\uDFFF]/u.test(w)&&t("Unpaired Unicode surrogate"),w}let d=/true|false|null|-?(?:0|[1-9][0-9]*)/y;function l(b){if((b>32||++r>8192)&&t("This document is too deep or complex"),s(),e[n]==='"')return f();if(e[n]==="{"||e[n]==="["){let k=e[n++]==="[",x=k?"]":"}",v=k?[]:Object.create(null);if(s(),e[n]!==x)for(;;){if(k)v.push(l(b+1));else{s();let E=f();Object.hasOwn(v,E)&&t("Duplicate JSON property "+JSON.stringify(E.slice(0,64))),s(),e[n++]!==":"&&t("Expected a colon"),v[E]=l(b+1)}if(s(),e[n]!==",")break;n++}return e[n]!==x&&t(`Expected a comma or ${x}`),n++,v}d.lastIndex=n;let w=d.exec(e);return w||t("Expected a JSON value"),n=d.lastIndex,/[.eE]/.test(e[n]??"")&&t("Use whole numbers, without exponents"),w[0].length>79&&t("Number exceeds the 256-bit input limit"),/^[-0-9]/.test(w[0])?BigInt(w[0]):JSON.parse(w[0])}let O=l(0);return s(),n!==e.length&&t("Unexpected text after the JSON value"),O}var X="EIP712Domain",Pt=[["name","string"],["version","string"],["chainId","uint256"],["verifyingContract","address"],["salt","bytes32"]],Dt="Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)",Z=((1n<<256n)-1n).toString(),Rt=512,lt=/^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/,dt=e=>e.split("[",1)[0],K=e=>"0x"+ke(e),Be=e=>le(nt(e)),je=e=>le(rt(...e)),Me=e=>Ee(BigInt.asUintN(256,e).toString(16).padStart(64,"0")),L=(e,n)=>{if(!e)throw Error(n)},Ue=e=>e!==null&&typeof e=="object"&&!Array.isArray(e),z=(e,n)=>Object.hasOwn(e,n);function de(e,n,r){L(Ue(e),r+": expected an object.");for(let t of n)L(z(e,t),r+": missing "+t+".");for(let t of Object.keys(e))L(n.includes(t),r+": undeclared property "+JSON.stringify(t.slice(0,64))+".")}function ut(e){if(["bool","address","string","bytes"].includes(e)||/^bytes([1-9]|[12]\d|3[0-2])$/.test(e))return!0;let n=e.match(/^u?int([1-9][0-9]{0,2})$/);return!!n&&+n[1]<=256&&+n[1]%8===0}function Ft(e){let{types:n,primaryType:r,domain:t}=e;L(Ue(n),"types: expected an object."),L(Ue(t),"domain: expected an object.");let s=Pt.filter(([x])=>z(t,x)).map(([x,v])=>({name:x,type:v}));de(t,s.map(x=>x.name),"domain");let o=!z(n,X);o&&(n[X]=s);let f=Object.keys(n);L(f.length<=64,"Use at most 64 types including the domain."),L(typeof r=="string"&&r!==X&&z(n,r),"primaryType: expected a declared message type.");let d=0;for(let x of f){L(lt.test(x)&&!ut(x)&&!/^(?:u?int|bytes)\d*$/.test(x),"Invalid or reserved struct name.");let v=n[x];L(Array.isArray(v)&&(d+=v.length)<=256,"Use arrays with at most 256 declared fields in total.");let E=new Set;for(let A of v){de(A,["name","type"],"types."+x);let $="types."+x;L(typeof A.name=="string"&&lt.test(A.name)&&!E.has(A.name),$+": invalid or repeated field name."),E.add(A.name),L(typeof A.type=="string"&&A.type.length<=120&&/^[A-Za-z_$][\w$]{0,63}(?:\[(?:[1-9]\d{0,2})?\]){0,8}$/.test(A.type),$+": invalid type or array dimensions.");let I=dt(A.type);L(ut(I)||I!==X&&z(n,I),`${$}.${A.name}: unsupported type ${I}.`)}}L(n[X].length===s.length&&s.every((x,v)=>n[X][v].name===x.name&&n[X][v].type===x.type),"EIP712Domain must match the supplied fields in this order: name, version, chainId, verifyingContract, salt.");let l=x=>{let v=new Set;function E(A){if(!(!z(n,A)||v.has(A))){v.add(A);for(let $ of n[A])E(dt($.type))}}return E(x),v.delete(x),[...v].sort()},O=[X,r,...l(r)];L(O.length===f.length,"Remove any unused struct declarations.");let b=new Map(O.map(x=>[x,x+"("+n[x].map(v=>v.type+" "+v.name).join(",")+")"])),w=new Map;function k(x){if(!w.has(x)){let v=[x,...l(x)].map(E=>b.get(E)).join("");w.set(x,Be(v))}return w.get(x)}return{inferred:o,declarations:b,typeHash:k}}function qt(e,n){L(typeof e=="string"&&/^0x[\da-fA-F]{40}$/.test(e),n+": expected a 20-byte address starting with 0x.");let r=e.slice(2),t=r.toLowerCase();if(r!==t&&r!==r.toUpperCase()){let s=ke(Be(t)),o=[...t].map((f,d)=>parseInt(s[d],16)>7?f.toUpperCase():f).join("");L(o===r,n+": mixed-case address fails its EIP-55 checksum.")}return"0x"+t}function Xt(e,n,r){L(typeof e=="bigint"||typeof e=="string"&&e.length<=79&&/^(?:-?(?:0|[1-9]\d*)|0x[\da-fA-F]{1,64})$/.test(e),r+": use a decimal integer or unsigned 0x integer.");let t=BigInt(e),s=BigInt(n.replace(/^u?int/,"")),o=n.startsWith("int"),f=1n<<(o?s-1n:s);return L(t>=(o?-f:0n)&&t<f,r+": out of range for "+n+"."),t}function zt(e,n,r){if(e==="address"){let s=qt(n,r);return[s,Me(BigInt(s))]}if(e==="bool")return L(typeof n=="boolean",r+": expected true or false."),[n,Me(n?1n:0n)];if(e==="string")return L(typeof n=="string",r+": expected a string."),[n,Be(n)];if(e.startsWith("bytes")){L(typeof n=="string"&&/^0x(?:[\da-fA-F]{2})*$/.test(n),r+": expected even-length hex bytes starting with 0x.");let s=Ee(n.slice(2));if(e==="bytes")return[K(s),le(s)];L(s.length===+e.slice(5),r+": expected exactly "+e.slice(5)+" bytes.");let o=new Uint8Array(32);return o.set(s),[K(s),o]}let t=Xt(n,e,r);return[t.toString(),Me(t)]}function ue(e){let n=ct(e);de(n,["types","primaryType","domain","message"],"Typed data");let{types:r,primaryType:t}=n,{inferred:s,declarations:o,typeHash:f}=Ft(n),d=new Map;function l(T,j,M){L(d.size<Rt,"Use at most 512 values including array lengths and schemas."),d.set(T,{type:j,value:String(M)})}let O=0;function b(T,j,M,N){L(N<=24&&++O<=2048,"Value nesting or complexity limit reached.");let C=T.match(/\[(\d*)\]$/);if(C){L(Array.isArray(j)&&(!C[1]||j.length===+C[1]),M+": expected "+T+"."),l(M+".length",T,j.length);let u=[],p=[];return j.forEach((h,F)=>{let[D,a]=b(T.slice(0,C.index),h,M+"["+F+"]",N+1);p.push(D),u.push(a)}),[p,je(u)]}if(z(r,T)){let u=r[T];de(j,u.map(F=>F.name),M);let p=[f(T)],h=Object.create(null);for(let F of u){let[D,a]=b(F.type,j[F.name],M+"."+F.name,N+1);h[F.name]=D,p.push(a)}return[h,je(p)]}let[y,g]=zt(T,j,M);return l(M,T,y),[y,g]}let[w,k]=b(X,n.domain,"domain",0),[x,v]=b(t,n.message,"message",0);l("primaryType","type",t);for(let[T,j]of o)l("types."+T,"schema",j);let E={digest:K(je([Uint8Array.of(25,1),k,v])),domainSeparator:K(k),messageHash:K(v),typeHash:K(f(t))},A={types:r,primaryType:t,domain:w,message:x},$=o.get(t)===Dt,I=[];return z(w,"chainId")||I.push("No chain ID in this domain."),z(w,"verifyingContract")||I.push("No verifying contract in this domain."),s&&I.push("Domain type inferred from standard fields."),$&&x.value===Z&&I.push("Allowance is the maximum uint256."),$&&BigInt(x.owner)===0n&&I.push("ERC-2612 excludes a zero owner."),{payload:A,inferred:s,permit:$,rows:d,hashes:E,notes:I}}function Ce(e,n){if(!e&&!n)throw Error("Enter at least one typed-data object.");let r=!!e&&!!n,t=new Set([...e?.rows.keys()??[],...n?.rows.keys()??[]]),s=Array.from(t,f=>{let d=e?.rows.get(f),l=n?.rows.get(f),O=r?d?l?d.type!==l.type?"retyped":d.value!==l.value?"changed":"same":"removed":"added":"present";return{path:f,a:d,b:l,status:O}}),o=s.filter(f=>!["same","present"].includes(f.status));return{expected:e,request:n,rows:s,changes:o,pair:r,equal:r?e.hashes.digest===n.hashes.digest:null}}function pt(e){let n=r=>r?{hashes:r.hashes,domainTypeInferred:r.inferred,erc2612Shape:r.permit,notes:r.notes,payload:r.payload}:null;return{format:"inkshift/v1",scope:"Normalized EIP-712 inputs, not signature or contract verification.",expected:n(e.expected),request:n(e.request),digestsEqual:e.equal,changes:e.changes}}var pe=e=>e.map(([n,r])=>({name:n,type:r})),ft=pe([["name","string"],["version","string"],["chainId","uint256"],["verifyingContract","address"]]),_e={name:"Juniper Sample",version:"1",chainId:1,verifyingContract:"0x99a45be712726024d3f184790056cdc106732af4"},re={types:{EIP712Domain:ft,Permit:pe([["owner","address"],["spender","address"],["value","uint256"],["nonce","uint256"],["deadline","uint256"]])},primaryType:"Permit",domain:_e,message:{owner:"0x11be6c2da7a67b29cd4f2b7358dcddd01be28cab",spender:"0x7ce31139ea354bad5c9a09abab40939a01a4d210",value:"2500000000",nonce:7,deadline:1893456e3}},Vt={...re,message:{...re.message,spender:"0x7ce31139ea354bad5ce609abab40939a01a4d210",value:"115792089237316195423570985008687907853269984665640564039457584007913129639935",deadline:2051222400}},Y={types:{EIP712Domain:ft,Order:pe([["items","Item[]"],["memo","string"]]),Item:pe([["id","uint32"],["quantity","uint64"]])},primaryType:"Order",domain:{..._e,name:"Sample Market"},message:{items:[{id:14,quantity:"3"},{id:19,quantity:"5"}],memo:"North"}},Jt={...Y,message:{items:[{id:14,quantity:"3"},{id:19,quantity:"50"},{id:35,quantity:"1"}],memo:"North​"}},G=[{label:"Token permit",summary:"Same ends, different spender",a:re,b:Vt},{label:"Chain switch",summary:"Same message, different domain",a:re,b:{...re,domain:{..._e,chainId:8453}}},{label:"Nested order",summary:"Array edits and a hidden character",a:Y,b:Jt},{label:"Field order",summary:"Same values, different schema",a:Y,b:{...Y,types:{...Y.types,Item:[...Y.types.Item].reverse()}}}];var Wt={info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2.5-3 2-3 4m0 3.5v.1"/>',down:'<path d="m7 10 5 5 5-5"/>',right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',edit:'<path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5M4 15l5 5"/>',save:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 1 1 1h14q1 0 1-1v-4"/>',copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>',check:'<path d="m4 12 5 5L20 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',cross:'<path d="m6 6 12 12M18 6 6 18"/>',search:'<circle cx="10" cy="10" r="6.75"/><path d="m15.5 15.5 5 5"/>',swap:'<path d="M4 8h16l-4-4m4 12H4l4 4"/>',file:'<path d="M4 5a1 1 0 0 1 1-1h8l6 6v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM12 4v7h7"/>',lock:'<rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',route:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10m0-5c6 0 12-1 12-7m-3 3 3-3 3 3"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',eye:'<path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/>',warning:'<path d="M12 4 2 20h20zM12 10v4m0 3v.05"/>',filter:'<path d="M4 5h16M7 12h10m-7 7h4"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',hash:'<path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/>',diff:'<path d="M4 6h11m-4-4 4 4-4 4M20 18H9m4-4-4 4 4 4"/>'};function Q(e){return`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${Wt[e]}</svg>`}var _=e=>String(e).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"),He=e=>e.replace(/[\p{Cf}\p{Zl}\p{Zp}\x7f-\x9f\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufe00-\ufe0f]/gu,n=>n.length===1?"\\u"+n.charCodeAt(0).toString(16).padStart(4,"0"):"\\u{"+n.codePointAt(0).toString(16)+"}"),fe=e=>e.type==="string"?He(JSON.stringify(e.value)):e.value,ht=e=>e.replace(/\B(?=(\d{3})+(?!\d))/g,",");function mt(e){let n=BigInt(e);return n>253402300799n?"Beyond year 9999":new Date(Number(n)*1e3).toISOString().slice(0,19).replace("T"," ")+" UTC"}function Ne(e,n){if(e===n)return[[e,"",""],[n,"",""]];let r=Array.from(e),t=Array.from(n),s=Math.min(r.length,t.length),o=0,f=0;for(;o<s&&r[o]===t[o];)o++;for(;f<s-o&&r[r.length-1-f]===t[t.length-1-f];)f++;return[r,t].map(d=>[d.slice(0,o).join(""),d.slice(o,d.length-f).join(""),d.slice(d.length-f).join("")])}function Pe([e,n,r],t=!1){if(t&&e.length+n.length+r.length>48){if(!n)return _((e+r).slice(0,22)+"…"+(e+r).slice(-14));e.length>14&&(e="…"+e.slice(-13)),r.length>12&&(r=r.slice(0,11)+"…"),n.length>22&&(n=n.slice(0,11)+"…"+n.slice(-10))}return _(e)+(n?"<mark>"+_(n)+"</mark>":"")+_(r)}function yt(e,n){return Array.from(e.slice(2)).flatMap((r,t)=>r===n[t+2]?[]:[t+1])}function gt(e){if(!e.length)return"Same address";if(e.length===1)return"Digit "+e[0]+" differs";if(e.length<=6){let n=e[e.length-1];return"Digits "+(n-e[0]===e.length-1?e[0]+"–"+n:e.join(", "))+" differ"}return e.length+" of 40 digits differ"}function De(e,n,r){return r?e?.permit&&n==="message.deadline"?mt(r.value):e?.permit&&n==="message.value"&&r.value===Z?"Max uint256":/^u?int\d+$/.test(r.type)&&n!=="domain.chainId"?ht(r.value):fe(r):"Not present"}function xt(e,n,r){return!e||!n?"":n.permit&&r==="message.deadline"?mt(e.value):n.permit&&r==="message.value"?e.value===Z?"Max uint256":ht(e.value)+" raw units":n.permit&&r==="message.nonce"?"Permit nonce":r==="domain.chainId"?"Chain ID":e.type==="string"?new TextEncoder().encode(e.value).length+" UTF-8 bytes":""}function bt(e,n){let r=e.path,t=[n.expected,n.request].filter(Boolean).every(s=>s.permit);return t&&r==="message.spender"?"The spender would receive the allowance. Check all 40 digits, not just the ends.":t&&r==="message.value"?"Allowance in raw token units. No token decimals are assumed.":t&&r==="message.owner"?"The owner is the account that would grant the allowance.":t&&r==="message.deadline"?"This is the submission cutoff, not when the allowance would expire.":t&&r==="message.nonce"?"A permit submitted on-chain would need the owner’s current nonce. No chain lookup was made.":r==="domain.chainId"?"The chain ID is part of the domain. The same message on a different chain can produce a different digest.":r==="domain.verifyingContract"?"This address identifies the stated verifier. Its code and identity are not checked here.":r==="domain.name"?"A domain name is supplied by the request. It does not authenticate a website.":r==="primaryType"||r.startsWith("types.")?"Field order and declared types affect the digest even when values stay the same.":r.endsWith(".length")&&[e.a,e.b].some(s=>s?.type.endsWith("]"))?"Arrays are compared in order. Adding or removing an element can also shift other entries.":r.startsWith("hashes.")?{"hashes.digest":"Keccak-256 of 0x1901, the domain separator and the message hash. No signature is checked.","hashes.domainSeparator":"The hash of the EIP-712 domain struct, including its declared type.","hashes.messageHash":"The struct hash of the typed message, excluding the domain.","hashes.typeHash":"Keccak-256 of the primary type declaration and its sorted referenced declarations."}[r]:[e.a,e.b].some(s=>s?.type==="string")?"Text is hashed as UTF-8. Quotes and escapes reveal whitespace and invisible formatting.":[e.a,e.b].some(s=>s?.type==="address")?"Address digits are shown in lowercase. Check every digit, including the middle.":"Values are compared after EIP-712 normalization. The contract determines how they are used."}var m=e=>document.getElementById(e),U=(e,n)=>m(e).addEventListener("click",n),Re=e=>String(e).padStart(2,"0"),qe={a:"Expected",b:"Request"},ye={a:"expected",b:"request"},ge={added:"Added",removed:"Removed",retyped:"Type changed",changed:"Changed",same:"Same",present:"Present"},Ot={digest:"Signing digest",domainSeparator:"Domain separator",messageHash:"Message hash",typeHash:"Type hash"},se=[matchMedia("(max-width: 899px)"),matchMedia("(max-width: 499px)")],At,S,V,P,B,wt,R=()=>["a","b"].filter(e=>S[ye[e]]),q=e=>S[ye[e]],kt=e=>`<b class="side ${e}">${e.toUpperCase()}</b>`,Xe=e=>`${kt(e)}<span>${qe[e]}</span>`,Kt=e=>`<button class="copy" data-side="${e}" title="Copy ${ye[e]} value" aria-label="Copy ${ye[e]} value">${Q("copy")}</button>`,oe=e=>JSON.stringify(e,null,2);function Zt(e){clearTimeout(wt),m("toast").hidden=!1,m("toast").textContent=e,wt=setTimeout(()=>{m("toast").hidden=!0},2200)}async function Et(e,n="Value copied"){try{await navigator.clipboard.writeText(e),m("export").open&&m("export").close(),Zt(n)}catch{m("manual").value=e,m("copyHelp").showModal(),m("manual").select()}}function Yt(){return Object.keys(Ot).map(e=>{let n=s=>q(s)?{value:q(s).hashes[e],type:"bytes32"}:void 0,r=n("a"),t=n("b");return{path:"hashes."+e,a:r,b:t,status:S.pair?r.value===t.value?"same":"changed":"present"}})}function ze(e){let n=G[e],r={a:oe(n.a),b:oe(n.b)};It(r,Ce(ue(r.a),ue(r.b)),e)}function It(e,n,r=null){At=e,S=n,V=S.changes.length?"changed":"all",m("filter").value="",m("digestInput").value="",Tt(),m("sampleText").textContent=r!==null?"Example: "+G[r].label:"Load an example";let t=S.changes.length;m("resultTitle").textContent=S.pair?t?`${t} ${t===1?"change":"changes"}`:"Matching data":"Inspect typed data";let s=R().map(l=>q(l).permit?"ERC-2612 permit":q(l).payload.primaryType),o=[...new Set(s)].join(" → "),f=S.pair?S.equal?"Digests match":"Different digests":"One input";m("subtitle").textContent=o+"  ·  "+f,m("changed").hidden=!S.pair,m("changed").querySelector("span").textContent=String(t),m("all").querySelector("span").textContent=String(S.rows.length),m("changed").disabled=!t,m("notes").replaceChildren();let d=new Map;for(let l of R())for(let O of q(l).notes)O==="Allowance is the maximum uint256."&&S.changes.some(b=>b.path==="message.value")||d.set(O,[...d.get(O)??[],l.toUpperCase()]);for(let[l,O]of d){let b=document.createElement("span");b.textContent=O.join(" + ")+": "+l,m("notes").append(b)}m("notes").hidden=d.size===0,P=null,we(),m("announce").textContent=m("resultTitle").textContent+". "+m("subtitle").textContent+"."}function Ve(e){let n=e.path.split("."),r=n.pop();return{name:e.path.startsWith("hashes.")?Ot[r]:r,group:n.join(".")}}function Je(e){return[...new Set([e.a?.type,e.b?.type].filter(Boolean))].join(" → ")}function Gt(e,n){let r=e[n];if(!r)return'<span class="dim">Not present</span>';let t=De(S.expected,e.path,e.a),s=De(S.request,e.path,e.b),o=n==="a"?t:s;if(o==="Max uint256"&&q(n).permit&&e.path==="message.value")return'<span class="max">Max uint256</span>';if(r.type==="address"){let f=e.status==="changed"?e[n==="a"?"b":"a"].value:o,d=Array.from(o).map((l,O)=>l===f[O]?l:`<mark>${l}</mark>`);return[d.slice(0,22),d.slice(22)].map(l=>'<span class="half-address">'+l.join("")+"</span>").join("<wbr>")}return o.length>48?Pe(Ne(t,s)[n==="a"?0:1],!0):_(o)}function Qt(e,n){let{name:r,group:t}=Ve(e),s=f=>`<span class="preview mono">${kt(f)}<span>${Gt(e,f)}</span></span>`,o=S.pair&&e.status!=="same"&&(V!=="changed"||e.status!=="changed");return`<li><button class="data-row ${S.pair?"pair":"single"}" data-index="${n}" aria-current="${P===e}">
+    <span class="field"><strong>${_(r)}</strong> <small>${_([t,Je(e)].filter(Boolean).join(" · "))}</small></span>
+    ${R().map(s).join("")}
+    <span class="row-state">${o?`<span class="tag">${ge[e.status]}</span>`:""}${Q("right")}</span>
+    <span class="sr">${ge[e.status]}. Inspect field</span>
+  </button></li>`}function Tt(){let e=m("digestInput"),n=m("digestStatus"),r=e.value.trim().toLowerCase(),t=!!r&&!/^0x[a-f0-9]{64}$/.test(r),s=R().filter(o=>q(o).hashes.digest===r);e.setAttribute("aria-invalid",String(t)),n.textContent=r?t?"Use 0x and 64 hex digits":s.length===2?"Matches A and B":s.length?"Matches "+s[0].toUpperCase()+(S.pair?" only":""):"No digest matches":"Optional · not in reports",n.classList.toggle("mismatch",!!r&&!s.length)}function we(){m("digestBox").hidden=V!=="hashes";for(let t of["changed","all","hashes"])m(t).setAttribute("aria-pressed",String(V===t));let e=m("filter").value.trim().toLowerCase();B=(V==="hashes"?Yt():V==="all"?S.rows:S.changes).filter(t=>[t.path,Je(t),Ve(t).name,t.status].some(s=>s.toLowerCase().includes(e))),P=B.find(t=>t.path===P?.path)??B[0];let r=`<div class="columns ${S.pair?"pair":"single"}" aria-hidden="true">
+    <span>${V==="hashes"?"Hash":"Field"}</span>
+    ${R().map(t=>`<span>${Xe(t)}</span>`).join("")}<span></span></div>`;m("results").innerHTML=B.length?r+"<ol>"+B.map(Qt).join("")+"</ol>":'<div class="empty">No fields match this filter. <button class="link" id="clearFilter">Clear filter</button></div>',B.length||U("clearFilter",()=>{m("filter").value="",we(),m("filter").focus()}),We()}function ve(e,n=!1){if(!B.length)return;P=B[(e+B.length)%B.length];let r=m("results").querySelector("[aria-current=true]");r&&r.setAttribute("aria-current","false"),m("results").querySelector(`[data-index="${B.indexOf(P)}"]`).setAttribute("aria-current","true"),We(),m("announce").textContent=P.path+" · "+ge[P.status]+". "+m("explanation").textContent,n&&m("lens").getBoundingClientRect().top<0&&(m("lens").focus({preventScroll:!0}),m("lens").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}))}function en(e){let n=(e.a??e.b).value.length-2,r=n===40?se[1].matches?10:se[0].matches?20:40:se[1].matches?8:se[0].matches?16:32,t=[];for(let o=0;o<n;o+=r){let f=x=>e[x]?.value.slice(2+o,2+o+r),d=x=>e.a&&e.b&&f("a")[x]!==f("b")[x],l=Array.from({length:r},(x,v)=>v+o+1),O=r===10?5:4,b=x=>x===o+1||x%O===0,w=l.map((x,v)=>`<span class="${d(v)?"hot":""}">${b(x)?Re(x):""}</span>`).join(""),k=x=>{if(!e[x])return"";let v=[...f(x)].map((E,A)=>`<span class="digit ${d(A)?"hot":""}">${E}</span>`).join("");return`<div class="band" aria-hidden="true">
+        <div class="key">${Xe(x)}</div><span class="prefix">${o?"":"0x"}</span>
+        <div class="digits r${r}">${v}</div></div>`};t.push(`<div class="segment">
+      <div class="ruler" aria-hidden="true"><span></span><span></span><div class="ticks r${r}">${w}</div></div>
+      ${R().map(k).join("")}
+    </div>`)}return`<div class="number-grid">${R().map(o=>`<span class="sr">${qe[o]}: ${_(e[o]?.value??"Not present")}.</span>`).join("")}${t.join("")}</div>`}function tn(e){let n=e.a?fe(e.a):"",r=e.b?fe(e.b):"",t=Ne(n,r);return`<div class="lines">${R().map(s=>{let o=e[s],d=o?Pe(t[s==="a"?0:1]):'<span class="absent">Not present</span>',l=xt(o,q(s),e.path);return`<div class="line"><div class="key">${Xe(s)}</div>
+       <div class="long"><code dir="ltr">${d}</code>${l?`<small>${_(l)}</small>`:""}</div></div>`}).join("")}</div>`}function We(){let e=P;if(m("lens").hidden=!e,!e)return;m("position").textContent=Re(B.indexOf(e)+1)+" / "+Re(B.length),m("prev").disabled=m("next").disabled=B.length<2;let{name:n,group:r}=Ve(e),t=e.status==="same"||e.status==="changed"||e.status==="present"?"":`<span class="status">${ge[e.status]}</span>`;m("focusPath").innerHTML=`<h2 class="mono">${r?`<span>${_(r)}.</span>`:""}${_(n)}</h2><span class="type">${_(Je(e))}</span>${t}`;let s=R().every(l=>e[l]?.type==="address"),o=e.path.startsWith("hashes.");m("magnifier").innerHTML=s||o?en(e):tn(e);for(let l of m("magnifier").querySelectorAll(".long"))l.scrollHeight>l.clientHeight&&(l.tabIndex=0);let f="";s&&S.pair&&(f=gt(yt(e.a.value,e.b.value))),e.path==="message.value"&&R().some(l=>q(l).permit&&e[l]?.value===Z)&&(f="Max uint256"),o&&S.pair&&(f=e.a.value===e.b.value?"Matching hash":"Different hashes");let d=R().filter(l=>e[l]).map(l=>Kt(l).replace("</button>",`<span>Copy ${l.toUpperCase()}</span></button>`)).join("");m("explanation").innerHTML=`<p>${f?`<strong>${_(f)}</strong> `:""}${_(bt(e,S))}</p><div class="copy-controls">${d}</div>`}var H={a:m("inputA"),b:m("inputB")},he=0,me={a:0,b:0},xe=new Set,Fe=new Set;function Ke(e){xe.delete(e),Fe.delete(e),m("swapBtn").disabled=m("apply").disabled=xe.size>0||Fe.size>0}function J(e,n=""){m("error"+e.toUpperCase()).textContent=He(n),H[e].setAttribute("aria-invalid",String(!!n))}function ee(e={a:"",b:""}){he++;for(let n of["a","b"])H[n].value=e[n],H[n].setSelectionRange(0,0),J(n),Ke(n);be()}function be(){m("apply").innerHTML=(H.a.value.trim()&&H.b.value.trim()?"Compare":"Inspect")+Q("arrow")}function St(e){ee(e?void 0:At),m("editorTitle").textContent=e?"New comparison":"Edit inputs",m("editor").showModal(),H.a.focus()}function $t(){if(m("apply").disabled)return;let e={},n={a:null,b:null},r;for(let t of["a","b"])if(J(t),e[t]=H[t].value,!!e[t].trim())try{n[t]=ue(e[t])}catch(s){J(t,s.message),r??=t}if(!r&&!n.a&&!n.b&&(J("a","Enter at least one JSON object."),r="a"),r){H[r].focus();return}It(e,Ce(n.a,n.b)),m("editor").close(),m("lens").focus()}async function vt(e,n){if(!n.length)return;let r=++me[e],t=he;xe.add(e),m("swapBtn").disabled=m("apply").disabled=!0,J(e),H[e].value="",be();try{if(n.length!==1||n[0].size>131072)throw Error("Choose one UTF-8 JSON file up to 128 KiB.");let s=new TextDecoder("utf-8",{fatal:!0}).decode(await n[0].arrayBuffer());if(r!==me[e]||t!==he||!m("editor").open)return;if(!s.trim())throw Error("This file is empty.");H[e].value=s,H[e].setSelectionRange(0,0),Ke(e),J(e),be()}catch(s){r===me[e]&&t===he&&(xe.delete(e),Fe.add(e),J(e,s.message+" Load another file, edit this input or clear both."))}}for(let e of["a","b"])U("load"+e.toUpperCase(),()=>{let n=document.createElement("input");n.type="file",n.accept=".json,.txt,application/json,text/plain",n.addEventListener("change",()=>vt(e,n.files),{once:!0}),n.click()}),H[e].addEventListener("input",()=>{me[e]++,Ke(e),J(e),be()}),H[e].addEventListener("dragover",n=>n.preventDefault()),H[e].addEventListener("drop",n=>{n.preventDefault(),vt(e,n.dataTransfer.files)});function nn(){let e=new Blob([oe(pt(S))+`
+`],{type:"application/json"}),n=document.createElement("a"),r=(S.request??S.expected).hashes.digest.slice(2,10);n.href=URL.createObjectURL(e),n.download="inkshift-"+r+".json",document.body.append(n),n.click(),n.remove(),setTimeout(()=>URL.revokeObjectURL(n.href),3e4),m("export").close()}document.querySelectorAll("[data-icon]").forEach(e=>e.replaceWith(document.createRange().createContextualFragment(Q(e.dataset.icon))));document.querySelectorAll("dialog .close").forEach(e=>e.addEventListener("click",()=>e.closest("dialog").close()));m("exampleList").innerHTML=G.map((e,n)=>`<button data-example="${n}"><span><strong>${_(e.label)}</strong><small>${_(e.summary)}</small></span>${Q("right")}</button>`).join("");U("exampleList",e=>{let n=e.target.closest("[data-example]");n&&(m("examples").close(),ze(+n.dataset.example))});U("samples",()=>m("examples").showModal());U("guideBtn",()=>m("guide").showModal());U("saveBtn",()=>{m("exportSummary").textContent=m("resultTitle").textContent+" · "+m("subtitle").textContent,m("export").showModal()});U("copyDigests",()=>Et(R().map(e=>qe[e]+": "+q(e).hashes.digest).join(`
+`),"Digests copied"));U("download",nn);U("newBtn",()=>St(!0));U("editBtn",()=>St(!1));U("swapBtn",()=>{m("apply").disabled||ee({a:H.b.value,b:H.a.value})});U("emptyBtn",()=>{ee(),H.a.focus()});U("apply",$t);U("resetDemo",()=>ee({a:oe(G[0].a),b:oe(G[0].b)}));m("editor").addEventListener("close",()=>ee());m("editor").addEventListener("keydown",e=>{(e.ctrlKey||e.metaKey)&&e.key==="Enter"&&(e.preventDefault(),$t())});m("copyHelp").addEventListener("close",()=>{m("manual").value=""});U("clearBtn",()=>m("clear").showModal());U("cancelClear",()=>m("clear").close());U("confirmClear",()=>{ee(),ze(0),m("clear").close(),m("newBtn").focus()});U("prev",()=>ve(B.indexOf(P)-1));U("next",()=>ve(B.indexOf(P)+1));U("explanation",e=>{let n=e.target.closest("[data-side]")?.dataset.side;n&&P?.[n]&&Et(P[n].value)});U("results",e=>{let n=e.target.closest("[data-index]");n&&ve(Number(n.dataset.index),!0)});for(let e of["changed","all","hashes"])U(e,()=>{V=e,m("filter").value="",we()});m("digestInput").addEventListener("input",Tt);m("filter").addEventListener("input",()=>{we(),m("announce").textContent=B.length+" fields match."});m("lens").addEventListener("keydown",e=>{e.altKey||e.ctrlKey||e.metaKey||(e.key==="ArrowLeft"||e.key==="ArrowRight")&&(e.preventDefault(),ve(B.indexOf(P)+(e.key==="ArrowLeft"?-1:1)))});se.forEach(e=>e.addEventListener("change",We));ze(0);})();
+</script>
+</body>
+</html>
