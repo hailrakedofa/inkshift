@@ -1,13 +1,14 @@
 // The ordinary JSON.parse would accept duplicate keys and round large integers.
 // Parse a bounded subset: integers stay exact all the way to the typed encoder.
 export const MAX_TEXT = 131072;
+export class JSONReadError extends Error {}
 
 export function readJSON(text) {
-  if (typeof text !== 'string' || text.length > MAX_TEXT) throw Error('Use a JSON object up to 128 Ki characters.');
+  if (typeof text !== 'string' || text.length > MAX_TEXT) throw new JSONReadError('Use a JSON object up to 128 Ki characters.');
   let i = text.startsWith('\ufeff') ? 1 : 0, tokens = 0;
   function fail(message) {
     const prefix = text.slice(0, i);
-    throw Error(`${message} (line ${prefix.split('\n').length}, column ${i - prefix.lastIndexOf('\n')}).`);
+    throw new JSONReadError(`${message} (line ${prefix.split('\n').length}, column ${i - prefix.lastIndexOf('\n')}).`);
   }
   function skip() {
     while (' \r\n\t'.includes(text[i]) && i < text.length) i++;

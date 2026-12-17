@@ -54,7 +54,11 @@ A matching digest **does not** identify a signer, validate a contract, rule out 
 
 The downloaded file includes its styles and scripts. Its Content Security Policy denies network connections. Inputs live in the page, not application storage. Browser history, form restoration, extensions, clipboard and downloaded files are outside Inkshift’s control.
 
-**Full reports are not redacted.** The `inkshift/v1` JSON contains the normalized `expected` and `request` objects (null for an absent side), `digestsEqual` (null in single mode) and `changes`. Inside each side, `payload` can be pasted back into the editor to recompute `hashes`. Integers are decimal strings, explicit domain declarations are included, and comparison values are text with a type. A missing side of an added/removed row is omitted. The optional reference digest is not saved. Use **Copy digests only** if a full report is unnecessary.
+**Start with the support report if you don't want to share your inputs.** In **Save report → Preview support report**, review the exact JSON before copying or downloading it. If the editor rejects a paste or file, open **Support report** from the editor without discarding your edits. The `inkshift-support/v1` report contains only the app version and stage, plus an input mode and broad change-count range or a fixed list of input error codes. It excludes names, values, addresses, hashes, filenames, and error text. Opening the preview copies or downloads nothing. You decide whether and where to share it.
+
+The editor distinguishes JSON parsing (`INVALID_JSON`) from EIP-712 validation (`INVALID_TYPED_DATA`). `FILE_LIMIT`, `FILE_READ`, and `FILE_EMPTY` point to an import problem; `FILE_PENDING` means the read hasn't finished. Choose **Compare** or **Inspect** to replace `NOT_VALIDATED` with a result or a diagnostic code. `NO_INPUT` means neither field was populated when you tried.
+
+**Full reports are not redacted.** The `inkshift/v1` JSON contains the normalized `expected` and `request` objects (null for an absent side), `digestsEqual` (null in single mode) and `changes`. Inside each side, `payload` can be pasted back into the editor to recompute `hashes`. Integers are decimal strings, explicit domain declarations are included, and comparison values are text with a type. A missing side of an added/removed row is omitted. The optional reference digest is not saved. **Copy digests only** still includes the signing digests; choose the support report to omit them.
 
 ## Build and verify
 

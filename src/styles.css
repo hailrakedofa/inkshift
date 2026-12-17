@@ -195,6 +195,17 @@ body:has(dialog[open]) { overflow:hidden }
 dialog h3 { margin:21px 0 0; font-size:17px; letter-spacing:-.3px }
 dialog p { color:var(--dim); margin-top:8px; font-size:15px; line-height:1.55 }
 .dialog-bottom { padding-top:17px; margin-top:17px; border-top:1px solid var(--hairline); flex-wrap:wrap }
+.support-option { margin-top:17px; padding:12px 15px; border-radius:11px; border:1px solid #c9dacc; background:#edf5ee }
+.support-option h3 { margin:0; display:flex; align-items:center; gap:6px }
+.support-option h3 svg { width:15px; color:var(--leaf) }
+.support-option p { margin-top:4px }
+.support-option button { margin-top:3px }
+#supportPreview { margin:8px 0 0; border-radius:10px; padding:12px; background:var(--forest); color:var(--card); font-size:13px; line-height:1.55; overflow:auto; max-height:38dvh; white-space:pre-wrap; overflow-wrap:anywhere }
+#supportStatus:empty { margin:0 }
+#support .dialog-bottom { justify-content:flex-end }
+@media(max-width:470px) {
+  #support .dialog-bottom .btn { width:100% }
+}
 #exampleList { display:grid; margin-top:16px; gap:8px }
 #exampleList button { padding:14px; text-align:left; border:1px solid var(--hairline); justify-content:space-between; border-radius:11px }
 #exampleList button:hover { background:#e9f4ec }
