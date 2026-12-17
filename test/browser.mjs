@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {localBrowser} from '../scripts/browser.mjs';
 import {examples} from '../src/examples.mjs';
 import {inspect,MAX_UINT256} from '../src/typed.mjs';
+import metadata from '../package.json' with {type:'json'};
 
 const dir=await mkdtemp(join(tmpdir(),'inkshift-standalone-'));
 const file=join(dir,'Inkshift.html');
@@ -43,7 +44,7 @@ try {
       const bad=[];
       const root=document.documentElement;
       if(root.scrollWidth>root.clientWidth+1)bad.push('Page '+root.scrollWidth+'/'+root.clientWidth);
-      for (const el of document.querySelectorAll('dialog[open], .btn, .band, .digits, .data-row, .field, .preview, .long, .nav, #focusPath, .toolbar, .tabs, .bar, .head, .lens, #explanation, .segment')) {
+      for (const el of document.querySelectorAll('dialog[open], .btn, .band, .digits, .data-row, .field, .preview, .long, .nav, #focusPath, .toolbar, .tabs, .bar, .head, .lens, #explanation, .segment, #supportPreview')) {
         if(!el.clientWidth)continue;
         if(el.scrollWidth>el.clientWidth+2)bad.push(el.className||el.id);
       }
@@ -127,8 +128,145 @@ try {
   await click('newBtn');
   for(const w of [320,370,390,608,730,731,1280])await checkLayout(w,700);
   await click('resetDemo');await loc('inputA').press('Control+Enter');eq(await text('resultTitle'),'3 changes');
+  // Synthetic canaries cover every channel used by the two distinct exports.
+  const field='syntheticPrivateField42', type='SyntheticPrivateType42';
+  const value='synthetic-private-value-42', name='synthetic-private-file-42.json';
+  const address='0x'+'12'.repeat(20), reference='0x'+'dc'.repeat(32);
+  const parserMarker='synthetic-private-parser-key-42', typeMarker='syntheticPrivateBadField42';
+  const readMarker='synthetic/private-upstream-file-error-42';
+  const good=v=>JSON.stringify({types:{[type]:[{name:field,type:'string'}]},primaryType:type,
+    domain:{verifyingContract:address},message:{[field]:v}});
+  const payloadA=good(value),payloadB=good(value+'-changed');
+  const canaries=[field,type,value,name,address,reference,parserMarker,typeMarker,readMarker,
+    ...Object.values(inspect(payloadA).hashes),...Object.values(inspect(payloadB).hashes)];
+  const assertMinimal=(raw,data)=>{
+    eq(JSON.parse(raw),{format:'inkshift-support/v1',app:'Inkshift',version:metadata.version,...data},'Exactly the support schema');
+    for (const marker of canaries) check(!raw.includes(marker),'Support output excludes a private canary');
+  };
+  await page.evaluate(()=>{
+    window.copyCalls=[];
+    window.lastCopy='keep previous clipboard';
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{
+      window.copyCalls.push(value);window.lastCopy=value;
+    }}});
+  });
+  const writes=()=>page.evaluate(()=>window.copyCalls.slice());
+  const exerciseSupport=async (open,data)=>{
+    const before=await writes();
+    let downloads=0;
+    const onDownload=()=>downloads++;
+    page.on('download',onDownload);
+    await click(open);
+    const preview=await loc('supportPreview').textContent();
+    assertMinimal(preview,data);
+    eq(await writes(),before,'Preview does not touch clipboard');
+    eq(downloads,0,'Preview does not start a download');
+    await click('copySupport');await loc('supportStatus').getByText('Support report copied.').waitFor();
+    eq(await writes(),[...before,preview],'Copy is exactly the reviewed preview');
+    assertMinimal((await writes()).at(-1),data);
+    const pending=page.waitForEvent('download');await click('downloadSupport');const file=await pending;
+    eq(file.suggestedFilename(),'inkshift-support.json');
+    const saved=await readFile(await file.path(),'utf8');
+    eq(saved,preview,'Downloaded file is exactly the reviewed preview');
+    assertMinimal(saved,data);
+    eq(downloads,1,'Only the explicit download action started a download');
+    page.off('download',onDownload);
+  };
+  await click('newBtn');
+  await choose('A',{name,mimeType:'application/json',buffer:Buffer.from(payloadA)});
+  await loc('inputB').fill(payloadB);
+  await page.waitForFunction(()=>!document.getElementById('apply').disabled);
+  await click('apply');
+  eq(await text('resultTitle'),'1 change');
+  await click('hashes');
+  await loc('digestInput').fill(reference);
+  await click('saveBtn');
+  await exerciseSupport('supportResult',{stage:'result',inputMode:'comparison',changedRows:'1-5'});
+  for(const [w,h] of [[320,520],[390,740],[500,560],[1000,650],[1320,910]])await checkLayout(w,h);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.getElementById('supportPreview').textContent==='');
+  eq(await loc('supportPreview').textContent(),'','Close discards the snapshot');
+  check(await loc('export').isVisible(),'Returns to report choices');
+  eq(await page.evaluate(()=>document.activeElement.id),'supportResult');
+  await click('copyDigests');
+  eq((await writes()).at(-1),'Expected: '+inspect(payloadA).hashes.digest+'\nRequest: '+inspect(payloadB).hashes.digest,'Legacy digest-only bytes preserved');
+  const full=await save();
+  eq(full.expected.payload.message[field],value,'Legacy full report preserves raw payload');
+  eq(full.expected.payload.domain.verifyingContract,address);
+  check(!JSON.stringify(full).includes(reference),'Full report still omits reference digest');
+  await click('newBtn');
+  await click('supportEditor');
+  assertMinimal(await loc('supportPreview').textContent(),{stage:'input',codes:['NOT_VALIDATED']});
+  await page.keyboard.press('Escape');
+  await click('apply');
+  await click('supportEditor');
+  assertMinimal(await loc('supportPreview').textContent(),{stage:'input',codes:['NO_INPUT']});
+  await page.keyboard.press('Escape');
+  const badJSON=JSON.stringify({[parserMarker]:1}).slice(0,-1)+', "'+parserMarker+'":2}';
+  const badType=JSON.parse(payloadB);
+  badType.message[typeMarker]='INVALID_JSON';
+  await loc('inputA').fill(badJSON);
+  await loc('inputB').fill(JSON.stringify(badType));
+  await click('apply');
+  check((await text('errorA')).includes(parserMarker),'Local parser shows useful exact error');
+  check((await text('errorB')).includes(typeMarker),'Local validator shows useful exact error');
+  await exerciseSupport('supportEditor',{stage:'input',codes:['INVALID_JSON','INVALID_TYPED_DATA']});
+  await page.keyboard.press('Escape');
+  check(await loc('editor').isVisible(),'Returns to editor without losing edits');
+  eq(await loc('inputA').inputValue(),badJSON);
+  eq(await page.evaluate(()=>document.activeElement.id),'supportEditor');
+  await choose('A',{name,mimeType:'application/json',buffer:Buffer.alloc(131073,32)});
+  await click('supportEditor');
+  assertMinimal(await loc('supportPreview').textContent(),{stage:'input',codes:['FILE_LIMIT','INVALID_TYPED_DATA']});
+  await page.keyboard.press('Escape');
+  await choose('B',{name,mimeType:'application/json',buffer:Buffer.from('')});
+  await click('supportEditor');
+  assertMinimal(await loc('supportPreview').textContent(),{stage:'input',codes:['FILE_LIMIT','FILE_EMPTY']});
+  await page.keyboard.press('Escape');
+  // Simulate OS read rejection through the real drop handler; its error string stays local.
+  await loc('inputA').evaluate((input,{name,readMarker})=>{
+    const doc=new File(['{}'],name,{type:'application/json'});
+    Object.defineProperty(doc,'arrayBuffer',{value:()=>Promise.reject(Error(readMarker))});
+    const evt=new DragEvent('drop',{bubbles:true,cancelable:true});
+    Object.defineProperty(evt,'dataTransfer',{value:{files:[doc]}});
+    input.dispatchEvent(evt);
+  },{name,readMarker});
+  await loc('errorA').getByText(readMarker,{exact:false}).waitFor();
+  await exerciseSupport('supportEditor',{stage:'input',codes:['FILE_READ','FILE_EMPTY']});
+  await page.keyboard.press('Escape');
+  await loc('inputB').evaluate((input,name)=>{
+    const doc=new File(['{}'],name);
+    Object.defineProperty(doc,'arrayBuffer',{value:()=>new Promise(resolve=>{window.finishTestFile=resolve;})});
+    const evt=new DragEvent('drop',{bubbles:true,cancelable:true});
+    Object.defineProperty(evt,'dataTransfer',{value:{files:[doc]}});
+    input.dispatchEvent(evt);
+  },name);
+  await click('supportEditor');
+  const pendingPreview=await loc('supportPreview').textContent();
+  assertMinimal(pendingPreview,{stage:'input',codes:['FILE_PENDING','FILE_READ']});
+  await page.evaluate(()=>window.finishTestFile(new TextEncoder().encode('{}').buffer));
+  await page.waitForFunction(()=>document.getElementById('inputB').value==='{}');
+  eq(await loc('supportPreview').textContent(),pendingPreview,'Preview stays the reviewed snapshot during read completion');
+  await page.keyboard.press('Escape');
+  await click('emptyBtn');
+  await loc('inputA').fill(payloadA);
+  await click('apply');
+  await click('saveBtn');
+  await click('supportResult');
+  const single=await loc('supportPreview').textContent();
+  assertMinimal(single,{stage:'result',inputMode:'single'});
   // Exercise the manual path without writing to a system clipboard.
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(Error('No access'))}}));
+  await click('copySupport');
+  await loc('copyHelp').waitFor({state:'visible'});
+  eq(await loc('manual').inputValue(),single,'Manual clipboard fallback uses exact support bytes');
+  assertMinimal(await loc('manual').inputValue(),{stage:'result',inputMode:'single'});
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.getElementById('manual').value==='');
+  eq(await loc('manual').inputValue(),'','Manual text clears when closed');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await sample(0);
   await page.locator('.copy[data-side="a"]').click();
   await loc('copyHelp').waitFor({state:'visible'});
   check(await loc('copyHelp').isVisible()||await loc('toast').isVisible(),'Copy success or manual fallback');
@@ -147,14 +285,15 @@ try {
   await audit.addScriptTag({path:'node_modules/axe-core/axe.min.js'});
   for (const width of [390,1320]) {
     await audit.setViewportSize({width,height:910});
-    for (const id of ['changed','hashes','all','editBtn','newBtn','guideBtn','samples','saveBtn','clearBtn']) {
-      await audit.locator('#'+id).click();
+    for (const ids of [['changed'],['hashes'],['all'],['editBtn'],['newBtn'],['guideBtn'],['samples'],['saveBtn'],
+      ['saveBtn','supportResult'],['newBtn','supportEditor'],['clearBtn']]) {
+      for(const id of ids)await audit.locator('#'+id).click();
       const issues=await audit.evaluate(async()=>{
         const result=await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
         return result.violations.map(v=>[v.id,v.nodes.map(n=>[n.target,n.failureSummary]).slice(0,2)]);
       });
-      eq(issues,[],'axe '+width+' '+id+': '+JSON.stringify(issues));ax++;
-      if(await audit.locator('dialog[open]').count())await audit.keyboard.press('Escape');
+      eq(issues,[],'axe '+width+' '+ids.join('/')+': '+JSON.stringify(issues));ax++;
+      for(let n=await audit.locator('dialog[open]').count();n>0;n--)await audit.keyboard.press('Escape');
     }
   }
   console.log(JSON.stringify({checks,layouts,axeScans:ax,network:calls.length,errors:faults.length,browser:browser.version(),sha256:createHash('sha256').update(await readFile(file)).digest('hex')}));
