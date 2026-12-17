@@ -92,7 +92,7 @@
       <p id="errorB" class="error" role="alert"></p>
     </section>
   </div>
-  <div class="row aids"><button class="link" id="swapBtn"><i data-icon="swap"></i>Swap</button><button class="link" id="emptyBtn">Clear both</button><span id="hint">128 KiB per file · UTF-8 JSON</span></div>
+  <div class="row aids"><button class="link" id="swapBtn"><i data-icon="swap"></i>Swap</button><button class="link" id="emptyBtn">Clear both</button><button class="link" id="supportEditor" aria-haspopup="dialog">Support report</button><span id="hint">128 KiB per file · UTF-8 JSON</span></div>
   <div class="dialog-bottom">
     <button class="btn ghost" id="resetDemo">Load example</button>
     <button class="btn primary" id="apply">Compare<i data-icon="arrow"></i></button>
@@ -117,9 +117,22 @@
 <dialog id="export" aria-labelledby="exportTitle">
   <div class="dialog-head"><h2 id="exportTitle">Save report</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>
   <p id="exportSummary"></p>
+  <section class="support-option" aria-labelledby="supportOptionTitle">
+    <h3 id="supportOptionTitle"><i data-icon="lock"></i> Support report</h3>
+    <p>Share basic diagnostics without typed data or hashes.</p>
+    <button class="link" id="supportResult" aria-haspopup="dialog">Preview support report<i data-icon="right"></i></button>
+  </section>
   <h3>Full report · JSON</h3>
   <p>Includes normalized input data, addresses, values, hashes and differences. The optional reference digest is not included. Check for sensitive information before sharing. Integer values are decimal strings.</p>
   <div class="dialog-bottom"><button class="btn ghost" id="copyDigests"><i data-icon="copy"></i>Copy digests only</button><button class="btn primary" id="download"><i data-icon="save"></i>Download JSON</button></div>
+</dialog>
+<dialog id="support" aria-labelledby="supportTitle" aria-describedby="supportScope">
+  <div class="dialog-head"><h2 id="supportTitle">Support report</h2><button class="close" aria-label="Close support report"><i data-icon="cross"></i></button></div>
+  <p id="supportScope">Only the app version and basic diagnostic categories. No addresses, hashes, field names, values or filenames.</p>
+  <h3 id="supportPreviewTitle">Exact JSON preview</h3>
+  <pre class="mono" id="supportPreview" tabindex="0" role="region" aria-labelledby="supportPreviewTitle"></pre>
+  <p id="supportStatus" role="status"></p>
+  <div class="dialog-bottom"><button class="btn border" id="copySupport"><i data-icon="copy"></i>Copy support JSON</button><button class="btn primary" id="downloadSupport"><i data-icon="save"></i>Download support JSON</button></div>
 </dialog>
 <dialog id="copyHelp" aria-labelledby="copyTitle">
   <div class="dialog-head"><h2 id="copyTitle">Copy manually</h2><button class="close" aria-label="Close"><i data-icon="cross"></i></button></div>

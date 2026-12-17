@@ -2,6 +2,8 @@ import {compare, inspect, report, MAX_UINT256} from './typed.mjs';
 import {examples} from './examples.mjs';
 import {icon} from './icons.mjs';
 import {escape as h, visible, rawText, markup, spans, positions, describePositions, explanation, insight, shortText} from './display.mjs';
+import {JSONReadError} from './json.mjs';
+import {comparisonSupport, editorSupport} from './support.mjs';
 
 const $ = id => document.getElementById(id);
 const click = (id, callback) => $(id).addEventListener('click', callback);
@@ -23,11 +25,14 @@ function alertUser(text) {
   $('toast').hidden = false; $('toast').textContent = text;
   toastTimer=setTimeout(()=>{$('toast').hidden=true;},2200);
 }
-async function copy(text, message = 'Value copied') {
+async function copy(text, message = 'Value copied', status = null) {
   try {
     await navigator.clipboard.writeText(text);
-    if ($('export').open) $('export').close();
-    alertUser(message);
+    if (status) status.textContent=message;
+    else {
+      if ($('export').open) $('export').close();
+      alertUser(message);
+    }
   } catch {
     $('manual').value=text;
     $('copyHelp').showModal(); $('manual').select();
@@ -213,12 +218,14 @@ let epoch=0;
 const fileVersion={a:0,b:0};
 const reading=new Set();
 const fileProblems=new Set();
+const supportIssues={a:null,b:null};
 function unlock(k) {
   reading.delete(k);
   fileProblems.delete(k);
   $('swapBtn').disabled=$('apply').disabled=reading.size>0 || fileProblems.size>0;
 }
-function error(k,text='') {
+function error(k,text='',code=null) {
+  supportIssues[k]=code;
   $('error'+k.toUpperCase()).textContent=visible(text);
   inputs[k].setAttribute('aria-invalid',String(!!text));
 }
@@ -244,9 +251,12 @@ function applyInputs() {
     error(k); text[k]=inputs[k].value;
     if(!text[k].trim()) continue;
     try { parsed[k]=inspect(text[k]); }
-    catch(err) { error(k,err.message); invalid??=k; }
+    catch(err) {
+      error(k,err.message,err instanceof JSONReadError?'INVALID_JSON':'INVALID_TYPED_DATA');
+      invalid??=k;
+    }
   }
-  if(!invalid&&!parsed.a&&!parsed.b) { error('a','Enter at least one JSON object.'); invalid='a'; }
+  if(!invalid&&!parsed.a&&!parsed.b) { error('a','Enter at least one JSON object.','NO_INPUT'); invalid='a'; }
   if(invalid) { inputs[invalid].focus(); return; }
   update(text,compare(parsed.a,parsed.b));
   $('editor').close();
@@ -256,17 +266,20 @@ async function loadFile(k, files) {
   if(!files.length) return;
   const token=++fileVersion[k], stamp=epoch;
   reading.add(k); $('swapBtn').disabled=$('apply').disabled=true;
-  error(k); inputs[k].value=''; applyLabel();
+  error(k,'','FILE_PENDING'); inputs[k].value=''; applyLabel();
+  let code='FILE_LIMIT';
   try {
     if(files.length!==1||files[0].size>131072) throw Error('Choose one UTF-8 JSON file up to 128 KiB.');
+    code='FILE_READ';
     const text=new TextDecoder('utf-8',{fatal:true}).decode(await files[0].arrayBuffer());
     if(token!==fileVersion[k]||stamp!==epoch||!$('editor').open) return;
+    code='FILE_EMPTY';
     if(!text.trim()) throw Error('This file is empty.');
     inputs[k].value=text; inputs[k].setSelectionRange(0,0); unlock(k); error(k); applyLabel();
   } catch(err) {
     if(token===fileVersion[k]&&stamp===epoch) {
       reading.delete(k); fileProblems.add(k);
-      error(k,err.message+' Load another file, edit this input or clear both.');
+      error(k,err.message+' Load another file, edit this input or clear both.',code);
     }
   }
 }
@@ -281,15 +294,23 @@ for(const k of ['a','b']) {
   inputs[k].addEventListener('dragover',e=>e.preventDefault());
   inputs[k].addEventListener('drop',e=>{e.preventDefault();loadFile(k,e.dataTransfer.files);});
 }
-function download() {
-  const output=new Blob([json(report(result))+'\n'],{type:'application/json'});
+function downloadFile(text, name) {
+  const output=new Blob([text],{type:'application/json'});
   const link=document.createElement('a');
-  const tag=(result.request??result.expected).hashes.digest.slice(2,10);
   link.href=URL.createObjectURL(output);
-  link.download='inkshift-'+tag+'.json';
+  link.download=name;
   document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function download() {
+  const tag=(result.request??result.expected).hashes.digest.slice(2,10);
+  downloadFile(json(report(result))+'\n','inkshift-'+tag+'.json');
   $('export').close();
+}
+function openSupport(report) {
+  $('supportStatus').textContent='';
+  $('supportPreview').textContent=json(report)+'\n';
+  $('support').showModal();
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.replaceWith(document.createRange().createContextualFragment(icon(el.dataset.icon))));
 document.querySelectorAll('dialog .close').forEach(btn=>btn.addEventListener('click',()=>btn.closest('dialog').close()));
@@ -306,6 +327,13 @@ click('saveBtn',()=>{
 });
 click('copyDigests',()=>copy(sides().map(k=>labels[k]+': '+bySide(k).hashes.digest).join('\n'),'Digests copied'));
 click('download',download);
+click('supportResult',()=>openSupport(comparisonSupport(sides().length,result.changes.length)));
+click('supportEditor',()=>openSupport(editorSupport(supportIssues.a,supportIssues.b)));
+click('copySupport',()=>copy($('supportPreview').textContent,'Support report copied.',$('supportStatus')));
+click('downloadSupport',()=>{
+  downloadFile($('supportPreview').textContent,'inkshift-support.json');
+  $('supportStatus').textContent='Download started.';
+});
 click('newBtn',()=>openEditor(true));
 click('editBtn',()=>openEditor(false));
 click('swapBtn',()=>{if(!$('apply').disabled) resetInputs({a:inputs.b.value,b:inputs.a.value});});
@@ -313,8 +341,13 @@ click('emptyBtn',()=>{resetInputs();inputs.a.focus();});
 click('apply',applyInputs);
 click('resetDemo',()=>resetInputs({a:json(examples[0].a),b:json(examples[0].b)}));
 $('editor').addEventListener('close',()=>resetInputs());
-$('editor').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();applyInputs();}});
+$('editor').addEventListener('keydown',e=>{
+  if(!$('support').open&&!$('copyHelp').open&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();applyInputs();}
+});
 $('copyHelp').addEventListener('close',()=>{$('manual').value='';});
+$('support').addEventListener('close',()=>{
+  if(!$('support').open){$('supportPreview').textContent='';$('supportStatus').textContent='';}
+});
 click('clearBtn',()=>$('clear').showModal());
 click('cancelClear',()=>$('clear').close());
 click('confirmClear',()=>{resetInputs();example(0);$('clear').close();$('newBtn').focus();});
